@@ -268,7 +268,7 @@ function header() {
           ${
             session
               ? '<button class="outline" id="logout">Wyloguj</button>'
-              : '<button class="outline" id="admin-login">Panel administratora</button>'
+              : '<button class="outline" id="admin-login">Zaloguj się</button>'
           }
         </div>
       </div>
