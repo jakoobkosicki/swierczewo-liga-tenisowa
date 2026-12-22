@@ -288,7 +288,7 @@ function render() {
           <div class="logo">🎾</div>
           <h1>Liga Tenisowa Kobiet</h1>
 
-          <p>Zaloguj się do panelu administratora.</p>
+          <p>Zaloguj się do swojego konta.</p>
 
           <form id="auth-form">
             <label>
