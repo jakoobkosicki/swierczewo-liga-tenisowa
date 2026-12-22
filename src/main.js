@@ -29,6 +29,7 @@ let session = null;
 let players = [];
 let matches = [];
 let admin = false;
+let currentPlayerId = null;
 let tab = 'table';
 let round = 1;
 let notice = '';
@@ -448,18 +449,31 @@ function render() {
             ${esc(scoreText(m))}
           </div>
 
-          ${
-            admin
-              ? `
-                <button
-                  class="edit"
-                  data-edit="${esc(m.id)}"
-                >
-                  Wpisz / popraw wynik
-                </button>
-              `
-              : ''
-          }
+         ${
+  admin
+    ? `
+      <button
+        class="edit"
+        data-edit="${esc(m.id)}"
+      >
+        Wpisz / popraw wynik
+      </button>
+    `
+    : session && currentPlayerId !== null && !r &&
+      (
+        currentPlayerId === Number(m.player_a) ||
+        currentPlayerId === Number(m.player_b)
+      )
+      ? `
+        <button
+          class="edit"
+          data-propose="${esc(m.id)}"
+        >
+          Zgłoś wynik
+        </button>
+      `
+      : ''
+}
         </article>
       `;
     })
@@ -650,7 +664,10 @@ function render() {
     .forEach(b => {
       b.onclick = () => editMatch(b.dataset.edit);
     });
-
+  document.querySelectorAll('[data-propose]')
+    .forEach(b => {
+      b.onclick = () => proposeMatch(b.dataset.propose);
+    });
   document.querySelectorAll('[data-player]')
     .forEach(b => {
       b.onclick = () =>
@@ -718,7 +735,19 @@ async function load() {
   players = p.data || [];
   matches = m.data || [];
   admin = !a.error && a.data === true;
+currentPlayerId = null;
 
+if (session?.user?.id) {
+  const { data: account, error: accountError } = await db
+    .from('player_accounts')
+    .select('player_id')
+    .eq('user_id', session.user.id)
+    .maybeSingle();
+
+  if (!accountError && account) {
+    currentPlayerId = Number(account.player_id);
+  }
+}
   notice = p.error || m.error
     ? `Nie udało się pobrać danych: ${
         p.error?.message || m.error?.message
@@ -874,7 +903,138 @@ function showPlayerProfile(id) {
 // PANEL ADMINISTRATORA
 // WYNIKI I WALKOWERY
 // ========================================
+function proposeMatch(id) {
+  const m = matches.find(
+    x => String(x.id) === String(id)
+  );
 
+  if (!m || !session || currentPlayerId === null || result(m)) return;
+
+  if (
+    currentPlayerId !== Number(m.player_a) &&
+    currentPlayerId !== Number(m.player_b)
+  ) return;
+
+  const modal = document.querySelector('#modal');
+
+  modal.innerHTML = `
+    <div class="overlay">
+      <form class="dialog" id="proposal-form">
+        <h2>Zgłoś wynik meczu</h2>
+
+        <p>
+          ${esc(byId(m.player_a))} —
+          ${esc(byId(m.player_b))}
+        </p>
+
+        <p class="hint">
+          Wpisz wynik z perspektywy gospodyni.
+          Zgłoszenie nie zmienia od razu oficjalnego wyniku.
+        </p>
+
+        <label>Set 1
+          <input name="s1" placeholder="6:4" required />
+        </label>
+
+        <label>Set 2
+          <input name="s2" placeholder="6:4" required />
+        </label>
+
+        <label>Super tie-break (przy 1:1)
+          <input name="st" placeholder="10:8" disabled />
+        </label>
+
+        <p id="proposal-error" class="error"></p>
+
+        <div class="actions">
+          <button type="button" class="outline" id="proposal-cancel">
+            Anuluj
+          </button>
+          <button type="submit">
+            Zgłoś wynik
+          </button>
+        </div>
+      </form>
+    </div>
+  `;
+
+  const form = document.querySelector('#proposal-form');
+  const s1 = form.elements.namedItem('s1');
+  const s2 = form.elements.namedItem('s2');
+  const st = form.elements.namedItem('st');
+
+  const errorBox = document.querySelector('#proposal-error');
+
+  const updateTieBreak = () => {
+    const a = parseSet(s1.value);
+    const b = parseSet(s2.value);
+
+    const needed = Boolean(
+      a && b &&
+      a[0] !== a[1] &&
+      b[0] !== b[1] &&
+      (a[0] > a[1]) !== (b[0] > b[1])
+    );
+
+    st.disabled = !needed;
+    st.required = needed;
+
+    if (!needed) st.value = '';
+  };
+
+  s1.addEventListener('input', updateTieBreak);
+  s2.addEventListener('input', updateTieBreak);
+
+  document.querySelector('#proposal-cancel').onclick = () => {
+    modal.innerHTML = '';
+  };
+
+  form.onsubmit = async e => {
+    e.preventDefault();
+    errorBox.textContent = '';
+
+    const a = parseSet(s1.value);
+    const b = parseSet(s2.value);
+    const t = parseSet(st.value);
+
+    const data = {
+      s1: a ? a.join(':') : null,
+      s2: b ? b.join(':') : null,
+      st: t ? t.join(':') : null
+    };
+
+    if (!result({
+      ...m,
+      ...data,
+      walkover: false,
+      walkover_winner: null
+    })) {
+      errorBox.textContent = 'Sprawdź poprawność wyniku.';
+      return;
+    }
+
+    const submit = form.querySelector('[type="submit"]');
+    submit.disabled = true;
+
+    const { error } = await db.rpc('submit_match_result', {
+      p_match_id: String(m.id),
+      p_s1: data.s1,
+      p_s2: data.s2,
+      p_st: data.st
+    });
+
+    if (error) {
+      errorBox.textContent = error.message;
+      submit.disabled = false;
+      return;
+    }
+
+    modal.innerHTML = '';
+    await load();
+    notice = 'Wynik został zgłoszony.';
+    render();
+  };
+}
 function editMatch(id) {
   if (!admin) return;
 
