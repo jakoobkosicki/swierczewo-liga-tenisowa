@@ -807,12 +807,47 @@ ${
 // LOGOWANIE
 // ========================================
 
+
 async function authenticate(e) {
   e.preventDefault();
 
   const fd = new FormData(e.target);
   const email = String(fd.get('email') || '').trim();
   const password = String(fd.get('password') || '');
+
+  if (authMode === 'register') {
+    const confirmPassword = String(
+      fd.get('confirmPassword') || ''
+    );
+
+    if (password.length < 8) {
+      window.alert('Hasło musi mieć minimum 8 znaków.');
+      return;
+    }
+
+    if (password !== confirmPassword) {
+      window.alert('Podane hasła nie są identyczne.');
+      return;
+    }
+
+    const res = await db.auth.signUp({
+      email,
+      password,
+      options: {
+        emailRedirectTo: location.origin
+      }
+    });
+
+    if (res.error) {
+      window.alert(res.error.message);
+      return;
+    }
+
+    authMode = 'login';
+    notice = 'Sprawdź pocztę i potwierdź adres e-mail.';
+    render();
+    return;
+  }
 
   const res = authMode === 'login'
     ? await db.auth.signInWithPassword({
@@ -836,6 +871,7 @@ async function authenticate(e) {
     render();
   }
 }
+
 
 // ========================================
 // POBIERANIE DANYCH Z SUPABASE
