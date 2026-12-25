@@ -281,43 +281,176 @@ function header() {
 // ========================================
 // RENDEROWANIE STRONY
 // ========================================
-function renderPlayerLink() {
+async function loadRegistrationRequests() {
+  const container = document.querySelector(
+    '#registration-requests'
+  );
+
+  if (!admin || !container) return;
+
+  const { data, error } = await db.rpc(
+    'get_registration_requests'
+  );
+
+  if (!admin || !container.isConnected) return;
+
+  if (error) {
+    container.textContent = error.message;
+    return;
+  }
+
+  const requests = data || [];
+
+  if (!requests.length) {
+    container.innerHTML = `
+      <p>Brak oczekujących zgłoszeń.</p>
+    `;
+    return;
+  }
+
+  container.innerHTML = requests.map(r => `
+    <div class="panel">
+      <h3>${esc(r.player_name)}</h3>
+
+      <p>E-mail: ${esc(r.email || '')}</p>
+
+      <p>Data zgłoszenia:
+        ${new Date(r.created_at).toLocaleString('pl-PL')}
+      </p>
+
+      <button data-registration-approve="${r.id}">
+        ✓ Akceptuj
+      </button>
+
+      <button data-registration-reject="${r.id}">
+        ✕ Odrzuć
+      </button>
+    </div>
+  `).join('');
+
+  const actions = [
+    {
+      selector: '[data-registration-approve]',
+      rpc: 'approve_player_registration',
+      confirm: 'Czy na pewno akceptujesz tę rejestrację?'
+    },
+    {
+      selector: '[data-registration-reject]',
+      rpc: 'reject_player_registration',
+      confirm: 'Czy na pewno odrzucasz tę rejestrację?'
+    }
+  ];
+
+  actions.forEach(action => {
+    container.querySelectorAll(action.selector)
+      .forEach(button => {
+        button.onclick = async () => {
+          if (!admin) return;
+          if (!window.confirm(action.confirm)) return;
+
+          const id =
+            button.dataset.registrationApprove ||
+            button.dataset.registrationReject;
+
+          container.querySelectorAll('button')
+            .forEach(b => b.disabled = true);
+
+          try {
+            const { error } = await db.rpc(action.rpc, {
+              p_request_id: id
+            });
+
+            if (error) {
+              window.alert(error.message);
+              return;
+            }
+
+            await loadRegistrationRequests();
+          } finally {
+            container.querySelectorAll('button')
+              .forEach(b => b.disabled = false);
+          }
+        };
+      });
+  });
+}
+async function renderPlayerLink() {
+  const userId = session?.user?.id;
+
+  app.innerHTML = `
+    <main class="auth-wrap">
+      <div class="auth-card">
+        <p>Sprawdzanie statusu rejestracji...</p>
+      </div>
+    </main>
+  `;
+
+  const { data, error } = await db.rpc(
+    'get_my_registration_status'
+  );
+
+  if (session?.user?.id !== userId ||
+      admin || currentPlayerId !== null) return;
+
+  const request = data?.[0];
+  const pending = request?.status === 'pending';
+
   app.innerHTML = `
     <main class="auth-wrap">
       <div class="auth-card">
         <div class="logo">🎾</div>
-        <h1>Przypisz swoje konto</h1>
 
-        <p>Wybierz swoje imię i nazwisko oraz wpisz indywidualny kod rejestracyjny.</p>
+        <h1>${pending
+          ? 'Oczekujesz na akceptację'
+          : 'Przypisz swoje konto'}</h1>
 
-        <form id="player-link-form">
-          <label>
-            Imię i nazwisko
-            <select name="player_id" required>
-              <option value="">Wybierz zawodniczkę</option>
-              ${players.map(p => `
-                <option value="${p.id}">
-                  ${esc(p.name)}
-                </option>
-              `).join('')}
-            </select>
-          </label>
-
-          <label>
-            Kod rejestracyjny
-            <input
-              type="text"
-              name="code"
-              required
-              autocomplete="off"
-              placeholder="Wpisz swój kod"
-            >
-          </label>
-
-          <button type="submit">
-            Przypisz konto
+        ${error ? `
+          <p>${esc(error.message)}</p>
+          <button id="refresh-registration">
+            Spróbuj ponownie
           </button>
-        </form>
+        ` : pending ? `
+          <p><strong>${esc(request.player_name)}</strong></p>
+
+          <p>Twoje zgłoszenie zostało przesłane
+          do administratora ligi.</p>
+
+          <p>Po zaakceptowaniu zgłoszenia
+          uzyskasz dostęp do swojego konta.</p>
+
+          <button id="refresh-registration">
+            Sprawdź status zgłoszenia
+          </button>
+        ` : `
+          ${request?.status === 'rejected' ? `
+            <p>Twoje poprzednie zgłoszenie zostało
+            odrzucone. Możesz wysłać nowe.</p>
+          ` : ''}
+
+          <p>Wybierz swoje imię i nazwisko
+          i wyślij zgłoszenie do administratora.</p>
+
+          <form id="player-link-form">
+            <label>
+              Imię i nazwisko
+              <select name="player_id" required>
+                <option value="">
+                  Wybierz zawodniczkę
+                </option>
+
+                ${players.map(p => `
+                  <option value="${p.id}">
+                    ${esc(p.name)}
+                  </option>
+                `).join('')}
+              </select>
+            </label>
+
+            <button type="submit">
+              Wyślij zgłoszenie
+            </button>
+          </form>
+        `}
 
         <button class="text-button" id="link-logout">
           Wyloguj się
@@ -328,8 +461,10 @@ function renderPlayerLink() {
     </main>
   `;
 
-  document.querySelector('#player-link-form').onsubmit =
-    async (e) => {
+  const form = document.querySelector('#player-link-form');
+
+  if (form) {
+    form.onsubmit = async (e) => {
       e.preventDefault();
 
       const fd = new FormData(e.target);
@@ -337,22 +472,36 @@ function renderPlayerLink() {
       button.disabled = true;
 
       try {
-        const { error } = await db.rpc('claim_player_account', {
-          p_player_id: Number(fd.get('player_id')),
-          p_code: String(fd.get('code')).trim()
-        });
+        const { error } = await db.rpc(
+          'request_player_registration',
+          {
+            p_player_id: Number(fd.get('player_id'))
+          }
+        );
 
         if (error) {
           window.alert(error.message);
           return;
         }
 
-        notice = 'Konto zostało przypisane.';
+        notice = 'Zgłoszenie zostało wysłane.';
         await load();
       } finally {
         button.disabled = false;
       }
     };
+  }
+
+  const refresh = document.querySelector(
+    '#refresh-registration'
+  );
+
+  if (refresh) {
+    refresh.onclick = async () => {
+      refresh.disabled = true;
+      await load();
+    };
+  }
 
   document.querySelector('#link-logout').onclick =
     async () => {
@@ -716,7 +865,14 @@ ${
           📅 Terminarz i wyniki
         </button>
       </div>
-
+${admin ? `
+  <button
+    class="${tab === 'registrations' ? 'active' : ''}"
+    data-tab="registrations"
+  >
+    👤 Rejestracje
+  </button>
+` : ''}
       ${
         notice
           ? `<p class="message">${esc(notice)}</p>`
@@ -724,7 +880,20 @@ ${
       }
 
       ${
-        tab === 'table'
+  admin && tab === 'registrations'
+  ? `
+    <section class="panel">
+      <h2>Zgłoszenia rejestracyjne</h2>
+
+      <p>Zaakceptuj lub odrzuć zgłoszenia
+      nowych zawodniczek.</p>
+
+      <div id="registration-requests">
+        Pobieranie zgłoszeń...
+      </div>
+    </section>
+  `
+  : tab === 'table'
           ? `
             <section class="panel">
               <h2>Klasyfikacja</h2>
@@ -846,7 +1015,9 @@ ${
         render();
       };
     });
-
+if (admin && tab === 'registrations') {
+  loadRegistrationRequests();
+}
   document.querySelector('#round')
     ?.addEventListener('change', e => {
       round = Number(e.target.value);
