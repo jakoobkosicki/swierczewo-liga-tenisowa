@@ -28,6 +28,7 @@ const db = createClient(url, key, {
 let session = null;
 let players = [];
 let matches = [];
+let proposals = [];
 let admin = false;
 let currentPlayerId = null;
 let tab = 'table';
@@ -412,13 +413,23 @@ function render() {
     })
     .map(m => {
       const r = result(m);
-
+const proposal = proposals.find(
+  p => String(p.match_id) === String(m.id)
+);
       return `
         <article class="match">
           <div class="match-head">
             <span>Spotkanie ${esc(m.id)}</span>
             <span class="${r ? 'finished' : 'pending'}">
-              ${r ? 'Zakończony' : 'Do rozegrania'}
+             ${
+  r
+    ? 'Zakończony'
+    : proposal?.status === 'rejected'
+      ? 'Wynik zakwestionowany'
+      : proposal?.status === 'pending'
+        ? 'Oczekuje na potwierdzenie'
+        : 'Do rozegrania'
+}
             </span>
           </div>
 
@@ -446,8 +457,25 @@ function render() {
           </div>
 
           <div class="score">
-            ${esc(scoreText(m))}
-          </div>
+  ${esc(scoreText(m))}
+</div>
+
+${
+  !r && proposal
+    ? `
+      <div class="proposal-info">
+        <small>Zgłoszony wynik (nieoficjalny)</small>
+        <div>
+          ${esc([proposal.s1, proposal.s2, proposal.st]
+            .filter(Boolean).join(', '))}
+        </div>
+        <small>
+          Zgłosiła: ${esc(byId(proposal.submitted_by))}
+        </small>
+      </div>
+    `
+    : ''
+}
 
          ${
   admin
@@ -459,7 +487,7 @@ function render() {
         Wpisz / popraw wynik
       </button>
     `
-    : session && currentPlayerId !== null && !r &&
+    : session && currentPlayerId !== null && !r && !proposal &&
       (
         currentPlayerId === Number(m.player_a) ||
         currentPlayerId === Number(m.player_b)
@@ -474,7 +502,58 @@ function render() {
       `
       : ''
 }
-        </article>
+      ${
+  !r && proposal
+    ? `
+      <div class="proposal-actions">
+        ${
+          admin || (
+            proposal.status === 'pending' &&
+            currentPlayerId !== null &&
+            currentPlayerId !== Number(proposal.submitted_by)
+          )
+            ? `
+              <button class="edit"
+                data-approve="${esc(proposal.id)}">
+                Zatwierdź wynik
+              </button>
+            `
+            : ''
+        }
+
+        ${
+          proposal.status === 'pending' &&
+          (admin || (
+            currentPlayerId !== null &&
+            currentPlayerId !== Number(proposal.submitted_by)
+          ))
+            ? `
+              <button class="edit"
+                data-reject="${esc(proposal.id)}">
+                Odrzuć wynik
+              </button>
+            `
+            : ''
+        }
+
+        ${
+          admin || (
+            proposal.status === 'pending' &&
+            currentPlayerId !== null &&
+            currentPlayerId === Number(proposal.submitted_by)
+          )
+            ? `
+              <button class="edit"
+                data-cancel="${esc(proposal.id)}">
+                Wycofaj zgłoszenie
+              </button>
+            `
+            : ''
+        }
+      </div>
+    `
+    : ''
+}  </article>
       `;
     })
     .join('') || '<p>Brak meczów w tej kolejce.</p>';
@@ -668,7 +747,56 @@ function render() {
     .forEach(b => {
       b.onclick = () => proposeMatch(b.dataset.propose);
     });
-  document.querySelectorAll('[data-player]')
+   const proposalActions = [
+    {
+      attr: 'approve',
+      rpc: 'approve_match_result',
+      question: 'Czy na pewno zatwierdzasz ten wynik?',
+      success: 'Wynik został zatwierdzony.'
+    },
+    {
+      attr: 'reject',
+      rpc: 'reject_match_result',
+      question: 'Czy na pewno odrzucasz ten wynik?',
+      success: 'Wynik został zakwestionowany.'
+    },
+    {
+      attr: 'cancel',
+      rpc: 'cancel_match_proposal',
+      question: 'Czy na pewno wycofujesz zgłoszenie?',
+      success: 'Zgłoszenie zostało wycofane.'
+    }
+  ];
+
+  proposalActions.forEach(action => {
+    document
+      .querySelectorAll(`[data-${action.attr}]`)
+      .forEach(b => {
+        b.onclick = async () => {
+          if (!window.confirm(action.question)) return;
+
+          b.disabled = true;
+
+          try {
+            const { error } = await db.rpc(action.rpc, {
+              p_proposal_id: b.dataset[action.attr]
+            });
+
+            if (error) {
+              window.alert(error.message);
+              return;
+            }
+
+            window.alert(action.success);
+            await load();
+          } catch (error) {
+            window.alert(error.message);
+          } finally {
+            b.disabled = false;
+          }
+        };
+      });
+  }); document.querySelectorAll('[data-player]')
     .forEach(b => {
       b.onclick = () =>
         showPlayerProfile(b.dataset.player);
@@ -734,6 +862,20 @@ async function load() {
 
   players = p.data || [];
   matches = m.data || [];
+    proposals = [];
+
+  if (session) {
+    const { data, error } = await db
+      .from('match_proposals')
+      .select('id,match_id,submitted_by,s1,s2,st,status')
+      .in('status', ['pending', 'rejected']);
+
+    if (!error) {
+      proposals = data || [];
+    } else {
+      console.error('Błąd pobierania zgłoszeń:', error);
+    }
+  }
   admin = !a.error && a.data === true;
 currentPlayerId = null;
 
