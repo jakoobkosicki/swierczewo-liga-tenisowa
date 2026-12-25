@@ -281,8 +281,93 @@ function header() {
 // ========================================
 // RENDEROWANIE STRONY
 // ========================================
+function renderPlayerLink() {
+  app.innerHTML = `
+    <main class="auth-wrap">
+      <div class="auth-card">
+        <div class="logo">🎾</div>
+        <h1>Przypisz swoje konto</h1>
 
+        <p>Wybierz swoje imię i nazwisko oraz wpisz indywidualny kod rejestracyjny.</p>
+
+        <form id="player-link-form">
+          <label>
+            Imię i nazwisko
+            <select name="player_id" required>
+              <option value="">Wybierz zawodniczkę</option>
+              ${players.map(p => `
+                <option value="${p.id}">
+                  ${esc(p.name)}
+                </option>
+              `).join('')}
+            </select>
+          </label>
+
+          <label>
+            Kod rejestracyjny
+            <input
+              type="text"
+              name="code"
+              required
+              autocomplete="off"
+              placeholder="Wpisz swój kod"
+            >
+          </label>
+
+          <button type="submit">
+            Przypisz konto
+          </button>
+        </form>
+
+        <button class="text-button" id="link-logout">
+          Wyloguj się
+        </button>
+
+        <p class="message">${esc(notice)}</p>
+      </div>
+    </main>
+  `;
+
+  document.querySelector('#player-link-form').onsubmit =
+    async (e) => {
+      e.preventDefault();
+
+      const fd = new FormData(e.target);
+      const button = e.target.querySelector('button');
+      button.disabled = true;
+
+      try {
+        const { error } = await db.rpc('claim_player_account', {
+          p_player_id: Number(fd.get('player_id')),
+          p_code: String(fd.get('code')).trim()
+        });
+
+        if (error) {
+          window.alert(error.message);
+          return;
+        }
+
+        notice = 'Konto zostało przypisane.';
+        await load();
+      } finally {
+        button.disabled = false;
+      }
+    };
+
+  document.querySelector('#link-logout').onclick =
+    async () => {
+      await db.auth.signOut();
+      notice = '';
+      authMode = 'login';
+      showAdminLogin = false;
+      await load();
+    };
+}
 function render() {
+   if (session && !admin && currentPlayerId === null) {
+    renderPlayerLink();
+    return;
+  }
   if (!session && showAdminLogin) {
     app.innerHTML = `
       <main class="auth-wrap">
@@ -304,30 +389,51 @@ function render() {
               >
             </label>
 
-            ${
-              authMode === 'login'
-                ? `
-                  <label>
-                    Hasło
-                    <input
-                      type="password"
-                      name="password"
-                      required
-                      autocomplete="current-password"
-                    >
-                  </label>
-                `
-                : ''
-            }
+${authMode !== 'reset' ? `
+  <label>
+    Hasło
+    <input
+      type="password"
+      name="password"
+      required
+      autocomplete="${authMode === 'register' ? 'new-password' : 'current-password'}"
+    >
+  </label>
+` : ''}
 
-            <button type="submit">
-              ${
-                authMode === 'login'
-                  ? 'Zaloguj się'
-                  : 'Wyślij link do ustawienia hasła'
-              }
-            </button>
-          </form>
+${authMode === 'register' ? `
+  <label>
+    Powtórz hasło
+    <input
+      type="password"
+      name="confirmPassword"
+      required
+      minlength="8"
+      autocomplete="new-password"
+    >
+  </label>
+` : ''}
+
+<button type="submit">
+  ${
+    authMode === 'register'
+      ? 'Zarejestruj się'
+      : authMode === 'login'
+        ? 'Zaloguj się'
+        : 'Wyślij link do ustawienia hasła'
+  }
+</button>
+</form>
+
+${authMode === 'login' ? `
+  <button
+    type="button"
+    class="text-button"
+    id="register"
+  >
+    Załóż konto
+  </button>
+` : ''}
 
           <button class="text-button" id="mode">
             ${
@@ -351,7 +457,15 @@ function render() {
       notice = '';
       render();
     };
+const registerButton = document.querySelector('#register');
 
+if (registerButton) {
+  registerButton.onclick = () => {
+    authMode = 'register';
+    notice = '';
+    render();
+  };
+}
     return;
   }
 
