@@ -473,3 +473,23 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px s
 .auth-card .text-button + .text-button {
   margin-left: 12px;
 }
+/* Poprawki formularzy na telefonach */
+@media (max-width: 600px) {
+  .auth-card h1 {
+    font-size: 26px;
+    line-height: 1.2;
+  }
+
+  .auth-card #register,
+  .auth-card #mode {
+    display: block;
+    width: 100%;
+    margin: 8px 0 0;
+    padding: 10px 0;
+    text-align: center;
+  }
+
+  .auth-card #register + #mode {
+    margin-top: 0;
+  }
+}
