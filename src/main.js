@@ -864,15 +864,15 @@ ${
         >
           📅 Terminarz i wyniki
         </button>
-      </div>
-${admin ? `
-  <button
-    class="${tab === 'registrations' ? 'active' : ''}"
-    data-tab="registrations"
-  >
-    👤 Rejestracje
-  </button>
-` : ''}
+      ${admin ? `
+    <button
+      class="${tab === 'registrations' ? 'active' : ''}"
+      data-tab="registrations"
+    >
+      👤 Rejestracje
+    </button>
+  ` : ''}
+</div>
       ${
         notice
           ? `<p class="message">${esc(notice)}</p>`
