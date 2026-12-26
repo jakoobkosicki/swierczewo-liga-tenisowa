@@ -524,7 +524,13 @@ function render() {
           <div class="logo">🎾</div>
           <h1>Liga Tenisowa Kobiet</h1>
 
-          <p>Zaloguj się do swojego konta.</p>
+      <p>
+  ${authMode === 'register'
+    ? 'Załóż konto, aby dołączyć do ligi.'
+    : authMode === 'reset'
+      ? 'Wpisz adres e-mail, aby zresetować hasło.'
+      : 'Zaloguj się do swojego konta.'}
+</p>
 
           <form id="auth-form">
             <label>
@@ -584,7 +590,7 @@ ${authMode === 'login' ? `
   </button>
 ` : ''}
 
-          <button class="text-button" id="mode">
+  <button class="text-button" id="mode" style="${authMode !== 'login' ? 'display:block; margin:24px auto 0;' : ''}">
             ${
               authMode === 'login'
                 ? 'Nie pamiętasz hasła?'
