@@ -431,3 +431,45 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px s
 .points-grid {
   margin-bottom: 24px;
 }
+/* Uklad zakladek ligowych */
+.tabs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  gap: 10px;
+  margin-bottom: 20px;
+}
+
+.tabs > button {
+  flex: 0 0 auto;
+  margin: 0;
+}
+
+@media (max-width: 600px) {
+  .tabs {
+    gap: 6px;
+    margin-bottom: 14px;
+  }
+
+  .tabs > button {
+    flex: 1 1 0;
+    min-width: 0;
+    padding: 12px 5px;
+    font-size: 12px;
+    white-space: normal;
+  }
+}
+/* Odstepy na ekranie logowania */
+.auth-card form > button {
+  margin-top: 24px;
+  margin-bottom: 16px;
+}
+
+.auth-card .text-button {
+  padding: 10px 12px;
+  margin-top: 8px;
+}
+
+.auth-card .text-button + .text-button {
+  margin-left: 12px;
+}
