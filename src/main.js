@@ -240,7 +240,7 @@ function renderPushControls() {
     unsupported: 'Ta przeglądarka nie obsługuje powiadomień. Spróbuj w aktualnej wersji Chrome, Edge, Firefox lub z ikony ligi na urządzeniu Apple.',
     config: 'Powiadomienia nie są jeszcze skonfigurowane.',
     denied: 'Powiadomienia są zablokowane. Możesz zmienić zgodę w ustawieniach przeglądarki lub telefonu.',
-    off: 'Przypomnienia 7 i 2 dni przed terminem oraz informacje o zgłoszeniu i zatwierdzeniu wyniku.',
+    off: 'Przypomnienia 7 dni przed końcem kolejki i w dniu jej zakończenia oraz informacje o zgłoszeniu i zatwierdzeniu wyniku.',
     on: 'Powiadomienia ligowe są włączone na tym urządzeniu.',
     error: 'Nie udało się sprawdzić ustawień. Spróbuj ponownie.'
   }[pushState] || '';
