@@ -41,6 +41,9 @@ let loadingData = false;
 let recoveringPassword = false;
 let dashboardRefreshError = '';
 let lastDashboardDay = '';
+// Kontakty z zabezpieczonego RPC tylko w pamięci bieżącej sesji.
+let whatsappContacts = new Map();
+let whatsappUnavailable = false;
 
 const isPlayer = () => Boolean(session && !admin && currentPlayerId !== null);
 const ownMatch = m => isPlayer() &&
@@ -57,6 +60,8 @@ function clearPrivateState() {
   admin = false;
   currentPlayerId = null;
   proposals = [];
+  whatsappContacts = new Map();
+  whatsappUnavailable = false;
   loadedUserId = null;
   recoveringPassword = false;
   dashboardRefreshError = '';
@@ -551,6 +556,22 @@ async function renderPlayerLink() {
 
   document.querySelector('#link-logout').onclick = signOut;
 }
+// WhatsApp — bez numerów w pliku źródłowym ani w publicznej tabeli.
+function renderWhatsAppLink(m) {
+  if (!ownMatch(m) || m.walkover === true || result(m) || activeProposal(m)) return '';
+  const phone = whatsappContacts.get(String(m.id));
+  if (typeof phone !== 'string' || !/^[1-9][0-9]{7,14}$/.test(phone)) return '';
+  if ([m.s1, m.s2, m.st].some(v => v != null && String(v).trim() !== '')) return '';
+
+  const message = 'Cześć! 😊 Kiedy możemy rozegrać nasz mecz ligowy?';
+  const href = 'https://wa.me/' + phone + '?text=' + encodeURIComponent(message);
+
+  return `<a class="whatsapp-link" href="${esc(href)}"
+            target="_blank" rel="noopener noreferrer">
+            <span aria-hidden="true">💬</span> Napisz na WhatsApp
+          </a>`;
+}
+
 function renderMatchCard(m, personal = false) {
   const r = result(m);
   const proposal = activeProposal(m);
@@ -628,6 +649,8 @@ ${
     `
     : ''
 }
+
+         ${renderWhatsAppLink(m)}
 
          ${
   admin
@@ -817,6 +840,7 @@ function renderMyDashboard(d) {
         <button type="button" class="outline my-refresh" id="my-refresh">↻ Odśwież</button>
       </div>
       ${dashboardRefreshError ? `<p class="error" role="status">${esc(dashboardRefreshError)}</p>` : ''}
+      ${whatsappUnavailable ? '<p class="hint" role="status">Nie udało się pobrać kontaktów WhatsApp. Wybierz Odśwież, aby spróbować ponownie.</p>' : ''}
       <section class="panel my-section my-updates" id="my-updates">
         <h2>🔔 Powiadomienia</h2>
         ${d.incoming.length ? `<p class="my-alert my-alert-action">Wyniki do Twojego potwierdzenia: <strong>${d.incoming.length}</strong></p>` : ''}
@@ -1424,6 +1448,42 @@ async function load({ refresh = false, background = false } = {}) {
       throw p.error || m.error || a.error || prop.error || account.error;
     }
 
+    const nextAdmin = !a.error && a.data === true;
+    const nextPlayer = !account.error && account.data?.player_id != null
+      ? Number(account.data.player_id) : null;
+    const nextPlayers = p.data || [];
+    const nextMatches = m.data || [];
+    const nextProposals = prop.error ? [] : prop.data || [];
+
+    // Ask only for approved players' own contacts. If WhatsApp is unavailable,
+    // the standings, forms and other league features remain usable.
+    const nextContacts = new Map();
+    let contactError = false;
+    if (userId && !a.error && !nextAdmin && !account.error && nextPlayer !== null) {
+      try {
+        const { data: contacts, error } = await db.rpc('get_my_whatsapp_contacts');
+        if (error) {
+          contactError = true;
+        } else {
+          const ownIds = new Set(nextMatches.filter(game =>
+            [Number(game.player_a), Number(game.player_b)].includes(nextPlayer)
+            && game.walkover !== true
+            && [game.s1, game.s2, game.st].every(value => value == null)
+          ).map(game => String(game.id)));
+          for (const contact of Array.isArray(contacts) ? contacts : []) {
+            const id = String(contact.match_id);
+            const number = contact.whatsapp_number;
+            if (ownIds.has(id) && typeof number === 'string' && /^[1-9][0-9]{7,14}$/.test(number)) {
+              nextContacts.set(id, number);
+            }
+          }
+        }
+      } catch {
+        contactError = true;
+      }
+    }
+    if (sequence !== loadSequence || recoveringPassword) return;
+
     // An automatic refresh should not interrupt navigation, forms or submissions.
     if (refresh && (
       !isPlayer() || tab !== 'mine' || userId !== loadedUserId ||
@@ -1431,14 +1491,8 @@ async function load({ refresh = false, background = false } = {}) {
       (background && document.querySelector('.my-dashboard button:disabled'))
     )) return;
 
-    const nextAdmin = !a.error && a.data === true;
-    const nextPlayer = !account.error && account.data?.player_id != null
-      ? Number(account.data.player_id) : null;
-    const nextPlayers = p.data || [];
-    const nextMatches = m.data || [];
-    const nextProposals = prop.error ? [] : prop.data || [];
-    const changed = JSON.stringify([nextPlayers, nextMatches, nextProposals, nextAdmin, nextPlayer])
-      !== JSON.stringify([players, matches, proposals, admin, currentPlayerId]);
+    const changed = JSON.stringify([nextPlayers, nextMatches, nextProposals, nextAdmin, nextPlayer, [...nextContacts].sort(), contactError])
+      !== JSON.stringify([players, matches, proposals, admin, currentPlayerId, [...whatsappContacts].sort(), whatsappUnavailable]);
     const newIdentity = userId !== loadedUserId ||
       nextPlayer !== currentPlayerId || nextAdmin !== admin;
 
@@ -1447,6 +1501,8 @@ async function load({ refresh = false, background = false } = {}) {
     players = nextPlayers;
     matches = nextMatches;
     proposals = nextProposals;
+    whatsappContacts = nextContacts;
+    whatsappUnavailable = contactError;
     admin = nextAdmin;
     currentPlayerId = nextPlayer;
 
@@ -2125,13 +2181,20 @@ async function setup() {
       loadSequence++;
       loadingData = false;
       recoveringPassword = true;
+      whatsappContacts = new Map();
+      whatsappUnavailable = false;
       session = newSession;
       setTimeout(showPasswordForm, 0);
     } else if (event === 'SIGNED_IN' && newSession &&
                !recoveringPassword && newSession.user.id !== loadedUserId) {
-      setTimeout(() => {
-        if (!recoveringPassword && newSession.user.id !== loadedUserId && !loadingData) load();
-      }, 0);
+      if (loadedUserId && newSession.user.id !== loadedUserId) {
+        clearPrivateState();
+        setTimeout(() => { render(); load(); }, 0);
+      } else {
+        setTimeout(() => {
+          if (!recoveringPassword && newSession.user.id !== loadedUserId && !loadingData) load();
+        }, 0);
+      }
     } else if (event === 'SIGNED_OUT') {
       clearPrivateState();
       setTimeout(render, 0);

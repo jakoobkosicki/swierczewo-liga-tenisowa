@@ -588,3 +588,34 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px s
   .my-dashboard-bar h2 { font-size: 20px; }
   .my-tab-count { font-size: 10px; padding: 1px 5px; min-width: 16px; min-height: 16px; }
 }
+
+
+/* Bezpieczny kontakt z przeciwniczką przez WhatsApp */
+.whatsapp-link {
+  display: flex;
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 46px;
+  margin-top: 12px;
+  padding: 12px 10px;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  text-align: center;
+  text-decoration: none;
+  border-radius: 12px;
+  background: #198554;
+  color: #fff;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 750;
+  line-height: 1.35;
+  touch-action: manipulation;
+}
+.whatsapp-link:hover { background: #137247; }
+.whatsapp-link:focus-visible { outline: 3px solid #78cba2; outline-offset: 3px; }
+.whatsapp-link:active { background: #10633d; }
+.match .whatsapp-link + .edit { margin-top: 8px; }
+@media (max-width: 600px) {
+  .whatsapp-link { min-height: 48px; }
+}
