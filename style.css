@@ -1,0 +1,621 @@
+:root{font-family:Inter,system-ui,-apple-system,'Segoe UI',sans-serif;color:#30304c;background:#f9f8ff;font-synthesis:none}*{box-sizing:border-box}body{margin:0}button,input,select{font:inherit}button{cursor:pointer;border:0;border-radius:12px;background:#8c72d9;color:white;padding:12px 18px;font-weight:650}button:hover{filter:brightness(.97)}.outline{background:white;color:#7760c5;border:1px solid #ddd4f8}.shell{max-width:1080px;margin:auto;padding:0 22px}.top{background:white;border-bottom:1px solid #eee8fa}.bar{display:flex;align-items:center;justify-content:space-between;padding-top:16px;padding-bottom:16px;gap:16px}.brand{font-size:25px;font-weight:800;color:#7d65c9}.brand small{color:#e48eae}.right{display:flex;align-items:center;gap:14px}.email{font-size:13px;color:#777}.hero{background:linear-gradient(115deg,#fce5f0,#e8e1ff 58%,#def3fc);border-radius:26px;margin:32px 0 24px;padding:38px}.eyebrow{font-size:12px;font-weight:800;letter-spacing:2px;color:#9878d2}.hero h1{font-size:clamp(30px,5vw,49px);margin:10px 0}.hero p{color:#6b6585}.stats{display:flex;gap:12px;flex-wrap:wrap;margin-top:26px}.stats span{background:#ffffffad;border-radius:13px;padding:12px 18px}.stats strong{font-size:22px;color:#7d65c9}.tabs{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:18px}.tabs button{background:#fff;color:#756c94;border:1px solid #ebe6f5}.tabs button.active{background:#8c72d9;color:white}.panel{background:white;border:1px solid #eee9f5;border-radius:20px;padding:24px;box-shadow:0 8px 25px #51428a0b}.panel h2{margin-top:0}.hint{color:#807c95;font-size:13px;line-height:1.6}.scroll{overflow:auto}table{width:100%;border-collapse:collapse;text-align:left;white-space:nowrap}th{font-size:12px;color:#837c9b;background:#f6f3ff}th,td{padding:15px;border-bottom:1px solid #f1edf7}td strong,.rank{color:#8c72d9}.section-title{display:flex;justify-content:space-between;align-items:center;gap:12px}.section-title label{display:flex;gap:8px;align-items:center}.section-title select{width:auto}.matches{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px}.match{border:1px solid #eee9f5;border-radius:16px;padding:18px;background:linear-gradient(180deg,#fff,#fdfbff)}.match-head{display:flex;justify-content:space-between;gap:8px;font-size:12px;color:#8d879e}.finished{color:#4d9a7b}.pending{color:#c28a63}.pair{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:24px 0 15px;font-weight:650}.pair>span:not(.vs){flex:1}.pair>span:last-child{text-align:right}.pair small{display:block;font-weight:400;color:#999;font-size:10px}.vs{font-size:11px;color:#b3a3db}.winner{color:#8c72d9}.score{text-align:center;background:#f3edff;border-radius:10px;padding:10px;font-weight:700}.edit{width:100%;margin-top:12px;background:#eaa3bd;color:#552b45}footer{text-align:center;padding:34px;color:#a19ab2;font-size:13px}.auth-wrap{min-height:100vh;display:grid;place-items:center;padding:24px;background:linear-gradient(135deg,#fbe3ee,#e9e3ff,#e1f4ff)}.auth-card{width:min(100%,430px);background:white;border-radius:25px;padding:38px;box-shadow:0 15px 60px #58468a22}.auth-card h1{text-align:center}.auth-card>p{text-align:center;color:#79738b;line-height:1.6}.logo{text-align:center;font-size:50px}label{display:block;font-size:14px;font-weight:600;margin:16px 0 6px}input,select{display:block;width:100%;padding:12px;border-radius:10px;border:1px solid #ded9ed;margin-top:7px;background:white;color:#34314b}.auth-card form>button{width:100%;margin-top:20px}.text-button{background:transparent;color:#866cc7;padding:12px 0}.message{color:#8066ba;line-height:1.5}.overlay{position:fixed;inset:0;background:#24203580;display:grid;place-items:center;padding:16px}.dialog{background:white;padding:26px;border-radius:20px;width:min(100%,450px)}.dialog p{line-height:1.5}.actions{display:flex;justify-content:flex-end;gap:12px;margin-top:18px}.error{color:#c73b62;font-size:13px}@media(max-width:600px){.email{display:none}.hero{padding:26px}.stats span{flex:1}.panel{padding:15px}.bar .brand{font-size:20px}}
+
+/* Ulepszenia mobilne — Liga Tenisowa Kobiet */
+html { -webkit-text-size-adjust: 100%; }
+button, input, select { touch-action: manipulation; }
+button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px solid #bca7f4; outline-offset: 2px; }
+.scroll { max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: thin; scrollbar-color: #cbbcf0 #f6f3ff; }
+.scroll table { width: 100%; min-width: 0; }
+.scroll th:nth-child(1), .scroll td:nth-child(1) { position: static; left: 0; z-index: 2; min-width: 42px; background: #fff; }
+.scroll th:nth-child(2), .scroll td:nth-child(2) { position: static; left: 42px; z-index: 2; min-width: 185px; background: #fff; box-shadow: 7px 0 10px -10px #3d305d80; }
+.scroll th:nth-child(1), .scroll th:nth-child(2) { background: #f6f3ff; z-index: 3; }
+.scroll th:nth-child(6), .scroll td:nth-child(6) { color: #7d65c9; font-weight: 800; }
+.overlay { z-index: 100; overflow-y: auto; overscroll-behavior: contain; }
+.dialog { max-height: calc(100dvh - 32px); overflow-y: auto; }
+@media (max-width: 600px) {
+  .shell { padding-left: 14px; padding-right: 14px; }
+  .bar { padding-top: 12px; padding-bottom: 12px; gap: 8px; }
+  .bar .brand { font-size: 18px; line-height: 1.2; }
+  .right { gap: 6px; flex-shrink: 0; }
+  .right button { padding: 10px 12px; font-size: 12px; }
+  .hero { margin: 16px 0; padding: 22px 18px; border-radius: 20px; }
+  .hero h1 { font-size: clamp(27px, 8vw, 36px); line-height: 1.15; }
+  .hero p { font-size: 14px; line-height: 1.5; }
+  .stats { gap: 8px; margin-top: 18px; }
+  .stats span { flex: 1 1 calc(50% - 8px); min-width: 0; padding: 10px; font-size: 12px; text-align: center; }
+  .stats strong { display: block; font-size: 23px; }
+  .tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 14px; }
+  .tabs button { min-width: 0; padding: 12px 7px; font-size: 12px; line-height: 1.35; }
+  .panel { padding: 16px 12px; border-radius: 18px; }
+  .panel h2 { font-size: 22px; }
+  .hint { font-size: 12px; }
+  .scroll { margin-right: -12px; padding-right: 12px; padding-bottom: 8px; }
+  .scroll table { font-size: 13px; min-width: 0; }
+  .scroll th, .scroll td { padding: 13px 10px; }
+  .scroll th:nth-child(1), .scroll td:nth-child(1) { min-width: 38px; width: 38px; }
+  .scroll th:nth-child(2), .scroll td:nth-child(2) { left: 38px; min-width: 0; max-width: none; white-space: normal; line-height: 1.35; }
+  .section-title { align-items: center; }
+  .section-title h2 { margin-bottom: 0; }
+  .section-title label { margin: 0; font-size: 12px; }
+  .section-title select { min-height: 42px; }
+  .matches { grid-template-columns: minmax(0, 1fr); gap: 12px; margin-top: 18px; }
+  .match { min-width: 0; padding: 16px; }
+  .pair { gap: 7px; margin: 18px 0 14px; font-size: 14px; }
+  .pair > span:not(.vs) { min-width: 0; overflow-wrap: anywhere; }
+  .vs { flex: 0 0 auto; }
+  .score { font-size: 15px; padding: 12px 8px; }
+  .edit { min-height: 48px; }
+  .auth-wrap { padding: 14px; }
+  .auth-card { padding: 26px 20px; }
+  input, select { min-height: 46px; font-size: 16px; }
+  .overlay { padding: 10px; align-items: center; }
+  .dialog { width: 100%; max-height: calc(100dvh - 20px); padding: 20px 16px; border-radius: 18px; }
+  .dialog h2 { margin-top: 0; font-size: 24px; }
+  .dialog label { margin-top: 12px; }
+  .actions { gap: 8px; }
+  .actions button { flex: 1; min-width: 0; min-height: 48px; padding: 10px 8px; font-size: 14px; }
+  footer { padding: 24px 8px; font-size: 11px; }
+}
+@media (max-width: 360px) {
+  .bar .brand { font-size: 16px; }
+  .right button { font-size: 11px; padding: 9px; }
+  .tabs button { font-size: 11px; }
+  .pair { font-size: 13px; }
+}
+
+/* Na komputerze pokazuj pełne nazwiska */
+.name-full {
+  display: inline;
+}
+
+.name-short {
+  display: none;
+}
+
+/* Na telefonie pokazuj skrócone nazwiska */
+@media (max-width: 600px) {
+  .name-full {
+    display: none;
+  }
+
+  .name-short {
+    display: inline;
+    white-space: nowrap;
+  }
+
+  .scroll table {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .scroll th,
+  .scroll td {
+    padding: 8px 4px;
+    font-size: 12px;
+  }
+}
+
+/* Wyroznienie podium w tabeli ligowej */
+
+/* 1. miejsce - zloto */
+.scroll tbody tr:nth-child(1) {
+  background-color: #fff3c4;
+}
+
+/* 2. miejsce - srebro */
+.scroll tbody tr:nth-child(2) {
+  background-color: #edf0f5;
+}
+
+/* 3. miejsce - braz */
+.scroll tbody tr:nth-child(3) {
+  background-color: #f5e1d1;
+}
+
+/* Wyroznienie numerow miejsc */
+.scroll tbody tr:nth-child(-n+3) .rank {
+  font-weight: 800;
+}
+
+/* Kolory podium na calej szerokosci wiersza */
+.scroll tbody tr:nth-child(1) td {
+  background-color: #fff3c4;
+}
+
+.scroll tbody tr:nth-child(2) td {
+  background-color: #edf0f5;
+}
+
+.scroll tbody tr:nth-child(3) td {
+  background-color: #f5e1d1;
+}
+/* Tabela ligowa dopasowana do ekranu telefonu */
+@media (max-width: 600px) {
+  .scroll {
+    width: 100%;
+    max-width: 100%;
+    overflow-x: hidden;
+    margin-right: 0;
+    padding-right: 0;
+  }
+
+  .scroll table {
+    width: 100%;
+    min-width: 0;
+    table-layout: fixed;
+    white-space: nowrap;
+    font-size: 11px;
+  }
+
+  .scroll th,
+  .scroll td {
+    padding: 9px 2px;
+    font-size: 11px;
+    text-align: center;
+  }
+
+  .scroll th:nth-child(1),
+  .scroll td:nth-child(1) {
+    position: static;
+    width: 7%;
+    min-width: 0;
+  }
+
+  .scroll th:nth-child(2),
+  .scroll td:nth-child(2) {
+    position: static;
+    width: 33%;
+    min-width: 0;
+    max-width: none;
+    text-align: left;
+    box-shadow: none;
+    overflow: hidden;
+  }
+
+  .scroll th:nth-child(3),
+  .scroll td:nth-child(3),
+  .scroll th:nth-child(4),
+  .scroll td:nth-child(4),
+  .scroll th:nth-child(5),
+  .scroll td:nth-child(5) {
+    width: 9%;
+  }
+
+  .scroll th:nth-child(6),
+  .scroll td:nth-child(6) {
+    width: 12%;
+  }
+
+  .scroll th:nth-child(7),
+  .scroll td:nth-child(7) {
+    width: 21%;
+  }
+
+  .name-full {
+    display: none;
+  }
+
+  .name-short {
+    display: inline;
+    font-size: 11px;
+    white-space: nowrap;
+  }
+}
+
+@media (max-width: 360px) {
+  .scroll th,
+  .scroll td,
+  .name-short {
+    font-size: 10px;
+  }
+
+  .scroll th,
+  .scroll td {
+    padding-left: 1px;
+    padding-right: 1px;
+  }
+}
+/* Ostateczne dopasowanie tabeli do telefonu */
+@media (max-width: 600px) {
+  .panel {
+    min-width: 0;
+    padding: 10px 6px;
+  }
+
+  .scroll {
+    width: 100%;
+    min-width: 0;
+    overflow-x: hidden;
+    margin: 0;
+    padding: 0;
+  }
+
+  .scroll table {
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    table-layout: fixed;
+    border-collapse: collapse;
+  }
+
+  .scroll th,
+  .scroll td {
+    box-sizing: border-box;
+    min-width: 0 !important;
+    max-width: none;
+    padding: 8px 1px;
+    font-size: 10px;
+    overflow: hidden;
+    text-overflow: clip;
+  }
+
+  .scroll th:nth-child(1),
+  .scroll td:nth-child(1) {
+    width: 6%;
+  }
+
+  .scroll th:nth-child(2),
+  .scroll td:nth-child(2) {
+    width: 34%;
+  }
+
+  .scroll th:nth-child(3),
+  .scroll td:nth-child(3),
+  .scroll th:nth-child(4),
+  .scroll td:nth-child(4),
+  .scroll th:nth-child(5),
+  .scroll td:nth-child(5) {
+    width: 8%;
+  }
+
+  .scroll th:nth-child(6),
+  .scroll td:nth-child(6) {
+    width: 13%;
+  }
+
+  .scroll th:nth-child(7),
+  .scroll td:nth-child(7) {
+    width: 23%;
+  }
+
+  .scroll td:nth-child(2),
+  .scroll th:nth-child(2) {
+    position: static;
+    white-space: nowrap;
+  }
+
+  .scroll td:nth-child(1),
+  .scroll th:nth-child(1) {
+    position: static;
+  }
+
+  .name-short {
+    display: inline;
+    font-size: 10px;
+  }
+}
+@media (max-width: 600px) {
+  .scroll {
+    width: 100%;
+    margin: 0;
+    padding: 0;
+  }
+
+  .scroll table {
+    width: 100%;
+    min-width: 0;
+    table-layout: fixed;
+  }
+
+  .scroll th,
+  .scroll td {
+    text-align: center;
+  }
+
+  .scroll th:nth-child(2),
+  .scroll td:nth-child(2) {
+    text-align: left;
+  }
+}
+
+/* Terminy kolejek ligowych */
+.round-dates {
+  background: #f3edff;
+  color: #6f56b3;
+  padding: 14px 18px;
+  border-radius: 12px;
+  margin: 16px 0;
+  font-size: 14px;
+  text-align: center;
+}
+
+.round-dates strong {
+  color: #49318c;
+  font-weight: 800;
+}
+
+@media (max-width: 600px) {
+  .round-dates {
+    padding: 12px 8px;
+    font-size: 12px;
+  }
+}
+
+/* Czytelne zasady punktacji */
+.points-info {
+  margin: 18px 0 22px;
+}
+
+.points-info > strong {
+  display: block;
+  margin-bottom: 12px;
+  font-size: 14px;
+  color: #6f56b3;
+}
+
+.points-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.points-grid > div {
+  background: #f6f3ff;
+  border: 1px solid #eae3fa;
+  border-radius: 12px;
+  padding: 14px 10px;
+  text-align: center;
+  font-size: 13px;
+  color: #71698b;
+}
+
+.points-grid > div strong {
+  display: block;
+  margin-top: 8px;
+  font-size: 20px;
+  color: #7d65c9;
+}
+
+@media (max-width: 600px) {
+  .points-grid {
+    gap: 6px;
+  }
+
+  .points-grid > div {
+    padding: 10px 4px;
+    font-size: 11px;
+  }
+
+  .points-grid > div strong {
+    font-size: 17px;
+  }
+}
+/* Profile zawodniczek */
+.player-link { background: transparent; color: inherit; border: 0; padding: 0; border-radius: 4px; font-weight: inherit; text-align: left; text-decoration: underline; text-decoration-color: #c5b5ed; text-underline-offset: 3px; }
+.player-link:hover { color: #7d65c9; }
+.profile-dialog { width: min(100%, 650px); max-height: calc(100dvh - 32px); overflow-y: auto; }
+.profile-heading { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.profile-heading h2 { margin: 0; }
+.profile-heading button { padding: 9px 12px; font-size: 13px; }
+.profile-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: 20px 0; }
+.profile-stats > div { background: #f6f3ff; border-radius: 12px; padding: 12px 5px; text-align: center; }
+.profile-stats strong { display: block; color: #7d65c9; font-size: 22px; }
+.profile-stats span { font-size: 11px; color: #71698b; }
+.profile-dialog h3 { margin: 20px 0 10px; font-size: 16px; }
+.profile-match { border: 1px solid #eee9f5; border-radius: 12px; padding: 12px; margin-bottom: 8px; overflow-wrap: anywhere; }
+.profile-match-meta { color: #807c95; font-size: 12px; margin-top: 4px; }
+.profile-match-score { color: #7d65c9; font-weight: 700; margin-top: 6px; }
+@media (max-width: 600px) { .profile-dialog { padding: 18px 12px; } .profile-stats strong { font-size: 19px; } .profile-heading h2 { font-size: 19px; } .player-link { font-size: inherit; } }
+/* Kolory wyników w profilach zawodniczek */
+
+.profile-match.profile-win {
+  background-color: #effaf3;
+  border: 1px solid #b9e6c8;
+  border-left: 4px solid #35a66a;
+}
+
+.profile-match.profile-win .profile-match-score {
+  color: #218653;
+}
+
+.profile-match.profile-loss {
+  background-color: #fff2f3;
+  border: 1px solid #f2c4cb;
+  border-left: 4px solid #df7182;
+}
+
+.profile-match.profile-loss .profile-match-score {
+  color: #c45165;
+}
+/* Odstęp między zasadami punktacji a tabelą */
+.points-grid {
+  margin-bottom: 24px;
+}
+/* Uklad zakladek ligowych */
+.tabs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  gap: 10px;
+  margin-bottom: 20px;
+}
+
+.tabs > button {
+  flex: 0 0 auto;
+  margin: 0;
+}
+
+@media (max-width: 600px) {
+  .tabs {
+    gap: 6px;
+    margin-bottom: 14px;
+  }
+
+  .tabs > button {
+    flex: 1 1 0;
+    min-width: 0;
+    padding: 12px 5px;
+    font-size: 12px;
+    white-space: normal;
+  }
+}
+/* Odstepy na ekranie logowania */
+.auth-card form > button {
+  margin-top: 24px;
+  margin-bottom: 16px;
+}
+
+.auth-card .text-button {
+  padding: 10px 12px;
+  margin-top: 8px;
+}
+
+.auth-card .text-button + .text-button {
+  margin-left: 12px;
+}
+/* Poprawki formularzy na telefonach */
+@media (max-width: 600px) {
+  .auth-card h1 {
+    font-size: 26px;
+    line-height: 1.2;
+  }
+
+  .auth-card #register,
+  .auth-card #mode {
+    display: block;
+    width: 100%;
+    margin: 8px 0 0;
+    padding: 10px 0;
+    text-align: center;
+  }
+
+  .auth-card #register + #mode {
+    margin-top: 0;
+  }
+}
+
+/* Moje mecze — wygląd panelu zawodniczki */
+.my-hero { padding: 32px; }
+.my-hero-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; }
+.my-hero-top > div { min-width: 0; }
+.my-hero .my-name { margin: 0; color: #7058b0; font-size: 13px; font-weight: 750; }
+.my-hero h1 { margin: 6px 0 10px; overflow-wrap: anywhere; }
+.my-hero p { margin: 0; }
+.my-notification-button { flex: 0 0 auto; position: relative; background: #ffffffcc; color: #6f56b3; border: 1px solid #fff; padding: 12px; font-size: 20px; }
+.my-notification-button span, .my-tab-count { display: inline-flex; align-items: center; justify-content: center; min-width: 20px; min-height: 20px; padding: 2px 6px; border-radius: 20px; font-size: 11px; font-weight: 800; background: #bd4d81; color: #fff; }
+.my-notification-button span { position: absolute; top: -6px; right: -6px; }
+.my-tab-count { margin-left: 4px; background: #f9e5ef; color: #793552; vertical-align: middle; }
+.my-hero-stats { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 12px; margin-top: 24px; }
+.my-hero-stats > div { background: #ffffffc9; border: 1px solid #ffffff; padding: 16px 8px; border-radius: 16px; text-align: center; min-width: 0; }
+.my-hero-stats strong { display: block; font-size: clamp(24px, 4vw, 36px); color: #7458bd; line-height: 1.15; font-variant-numeric: tabular-nums; }
+.my-hero-stats span { display: block; color: #625a78; font-size: 12px; margin-top: 6px; }
+.my-dashboard { display: grid; gap: 16px; min-width: 0; }
+.my-dashboard-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.my-dashboard-bar h2 { font-size: 23px; margin: 0; }
+.my-refresh { padding: 10px 14px; font-size: 13px; }
+.my-dashboard button:disabled { opacity: .6; cursor: wait; }
+.my-dashboard .my-section { padding: 22px; min-width: 0; }
+.my-section h2 { font-size: 20px; margin: 0 0 14px; }
+.my-section h3 { font-size: 15px; margin: 20px 0 10px; }
+.my-summary-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 16px; align-items: start; }
+.my-card-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; }
+.my-count { display: inline-block; vertical-align: middle; background: #f3edff; color: #7058b0; border-radius: 30px; padding: 3px 9px; font-size: 12px; margin-left: 3px; }
+.my-empty { color: #71698b; margin: 0; font-size: 14px; line-height: 1.5; }
+.my-alert { margin: 0 0 10px; padding: 12px 14px; border-radius: 12px; color: #604d96; background: #f3edff; font-size: 14px; line-height: 1.45; }
+.my-alert-action { color: #633b8f; background: #ede3ff; border: 1px solid #dfcef9; }
+.my-alert-warning { color: #91516b; background: #fff0f3; border: 1px solid #f6d2de; }
+.my-updates { scroll-margin-top: 16px; }
+.my-updates .my-card-grid { margin-top: 14px; }
+.my-progress-label { display: flex; justify-content: space-between; gap: 8px; align-items: center; color: #73628f; font-size: 14px; margin: 12px 0 8px; }
+.my-progress-label strong { color: #43345e; font-size: 17px; }
+.my-progress { height: 12px; border-radius: 30px; overflow: hidden; background: #eee8f8; }
+.my-progress > div { height: 100%; background: linear-gradient(90deg,#d88bb4,#8a72d6,#8bbbea); border-radius: inherit; }
+.my-stat-grid { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 8px; margin-top: 18px; }
+.my-stat-grid > div { background: #f8f5ff; padding: 12px 4px; text-align: center; border-radius: 12px; }
+.my-stat-grid strong { font-size: 22px; color: #7458bd; display: block; }
+.my-stat-grid span { display: block; font-size: 11px; color: #6b637f; margin-top: 4px; overflow-wrap: anywhere; }
+.my-stat-grid .my-positive { background: #edf8f1; }
+.my-stat-grid .my-positive strong { color: #257751; }
+.my-stat-grid .my-negative { background: #fff0f3; }
+.my-stat-grid .my-negative strong { color: #ae4c63; }
+.my-set-balance { display: flex; justify-content: space-between; gap: 8px; margin: 16px 0 0; font-size: 13px; color: #756a8b; }
+.my-set-balance strong { color: #7458bd; }
+.my-form { display: flex; flex-wrap: wrap; gap: 7px; align-items: center; }
+.my-form > span:not(.my-empty) { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; font-weight: 750; font-size: 14px; }
+.my-form-win { color: #216542; background: #e0f3e7; }
+.my-form-loss { color: #a63e55; background: #fce1e8; }
+.my-caption { margin: 10px 0 0; font-size: 12px; color: #756c89; line-height: 1.5; }
+.my-match { padding: 16px; min-width: 0; border: 1px solid #e8e1f4; background: #fcfaff; }
+.my-match .match-head { align-items: flex-start; font-size: 12px; color: #6d627f; }
+.my-match .match-head span:last-child { text-align: right; }
+.my-match .pending { color: #8c5c37; }
+.my-match .finished { color: #26734e; font-weight: 750; }
+.my-match .my-lost { color: #a63e55; font-weight: 750; }
+.my-opponent { font-size: 18px; font-weight: 750; color: #3d3453; margin-top: 12px; overflow-wrap: anywhere; }
+.my-match-meta { font-size: 12px; color: #706582; margin: 5px 0 12px; line-height: 1.5; }
+.my-deadline { display: inline-block; background: #eee8fc; border-radius: 8px; padding: 6px 9px; font-size: 12px; font-weight: 650; color: #6951a5; }
+.my-deadline.late { background: #ffe4e9; color: #963e59; }
+.my-match .score { margin-top: 10px; font-size: 17px; }
+.my-match .score small { display: block; font-size: 12px; font-weight: 600; margin-top: 4px; }
+.my-match-win { background: #f0faf4; border-color: #bce3ca; border-left: 4px solid #4aa976; }
+.my-match-win .score { background: #e0f3e7; color: #246842; }
+.my-match-loss { background: #fff5f6; border-color: #f0cbd3; border-left: 4px solid #d4728b; }
+.my-match-loss .score { background: #fce1e8; color: #a3445a; }
+.my-match .edit { background: #8c72d9; color: white; font-size: 14px; }
+.my-match .proposal-info { margin-top: 12px; padding: 12px; background: #f0eafa; border-radius: 10px; line-height: 1.6; overflow-wrap: anywhere; }
+.my-match .proposal-info > div { font-size: 17px; font-weight: 750; color: #61499c; }
+.my-match .proposal-info small { color: #675a83; }
+.my-match .my-proposal-note { font-size: 12px; margin: 8px 0 0; }
+.my-match .proposal-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.my-match .proposal-actions .edit { flex: 1 1 135px; width: auto; margin-top: 10px; padding: 10px 9px; }
+.my-match [data-approve] { background: #397b59; }
+.my-match [data-reject], .my-match [data-cancel] { color: #97516d; background: #fff; border: 1px solid #eac6d5; }
+@media (max-width: 600px) {
+  .hero.my-hero { padding: 20px 14px; }
+  .my-hero-top { gap: 8px; }
+  .my-hero h1 { font-size: clamp(24px,7vw,34px); }
+  .my-notification-button { padding: 9px; }
+  .my-hero-stats { gap: 6px; margin-top: 18px; }
+  .my-hero-stats > div { padding: 12px 3px; border-radius: 12px; }
+  .my-hero-stats span { font-size: 10px; }
+  .my-dashboard, .my-summary-grid { gap: 12px; }
+  .my-dashboard .my-section { padding: 14px 12px; }
+  .my-summary-grid, .my-card-grid { grid-template-columns: minmax(0,1fr); }
+  .my-section h2 { font-size: 18px; }
+  .my-stat-grid { gap: 5px; }
+  .my-stat-grid span { font-size: 10px; }
+  .my-stat-grid strong { font-size: 21px; }
+  .my-dashboard-bar h2 { font-size: 20px; }
+  .my-tab-count { font-size: 10px; padding: 1px 5px; min-width: 16px; min-height: 16px; }
+}
+
+
+/* Bezpieczny kontakt z przeciwniczką przez WhatsApp */
+.whatsapp-link {
+  display: flex;
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 46px;
+  margin-top: 12px;
+  padding: 12px 10px;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  text-align: center;
+  text-decoration: none;
+  border-radius: 12px;
+  background: #198554;
+  color: #fff;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 750;
+  line-height: 1.35;
+  touch-action: manipulation;
+}
+.whatsapp-link:hover { background: #137247; }
+.whatsapp-link:focus-visible { outline: 3px solid #78cba2; outline-offset: 3px; }
+.whatsapp-link:active { background: #10633d; }
+.match .whatsapp-link + .edit { margin-top: 8px; }
+@media (max-width: 600px) {
+  .whatsapp-link { min-height: 48px; }
+}
