@@ -41,11 +41,15 @@ let loadingData = false;
 let recoveringPassword = false;
 let dashboardRefreshError = '';
 let lastDashboardDay = '';
+let adminCategory = 'overdue';
+let adminDataComplete = false;
 // Kontakty z zabezpieczonego RPC tylko w pamięci bieżącej sesji.
 let whatsappContacts = new Map();
 let whatsappUnavailable = false;
 
 const isPlayer = () => Boolean(session && !admin && currentPlayerId !== null);
+const isActiveDashboard = () =>
+  (isPlayer() && tab === 'mine') || (Boolean(session && admin) && tab === 'admin');
 const ownMatch = m => isPlayer() &&
   [Number(m.player_a), Number(m.player_b)].includes(currentPlayerId);
 const activeProposal = m => proposals.find(p =>
@@ -66,6 +70,8 @@ function clearPrivateState() {
   recoveringPassword = false;
   dashboardRefreshError = '';
   lastDashboardDay = '';
+  adminCategory = 'overdue';
+  adminDataComplete = false;
   tab = 'table';
   round = 1;
   notice = '';
@@ -337,20 +343,31 @@ async function loadRegistrationRequests() {
     '#registration-requests'
   );
 
-  if (!admin || !container) return;
+  const count = document.querySelector('#admin-registration-count');
+  if (!admin || !session || (!container && !count)) return;
+  const userId = session.user?.id;
+  if (count) count.textContent = '…';
 
-  const { data, error } = await db.rpc(
-    'get_registration_requests'
-  );
+  let data, error;
+  try {
+    ({ data, error } = await db.rpc('get_registration_requests'));
+  } catch (failure) {
+    error = failure;
+  }
 
-  if (!admin || !container.isConnected) return;
+  if (!admin || session?.user?.id !== userId ||
+      (!container?.isConnected && !count?.isConnected)) return;
 
   if (error) {
-    container.textContent = error.message;
+    if (count?.isConnected) count.textContent = '—';
+    if (container?.isConnected) container.textContent =
+      'Nie udało się pobrać zgłoszeń. Odśwież panel lub otwórz zakładkę ponownie.';
     return;
   }
 
-  const requests = data || [];
+  const requests = Array.isArray(data) ? data : [];
+  if (count?.isConnected) count.textContent = String(requests.length);
+  if (!container?.isConnected) return;
 
   if (!requests.length) {
     container.innerHTML = `
@@ -369,11 +386,11 @@ async function loadRegistrationRequests() {
         ${new Date(r.created_at).toLocaleString('pl-PL')}
       </p>
 
-      <button data-registration-approve="${r.id}">
+      <button data-registration-approve="${esc(r.id)}">
         ✓ Akceptuj
       </button>
 
-      <button data-registration-reject="${r.id}">
+      <button data-registration-reject="${esc(r.id)}">
         ✕ Odrzuć
       </button>
     </div>
@@ -572,7 +589,8 @@ function renderWhatsAppLink(m) {
           </a>`;
 }
 
-function renderMatchCard(m, personal = false) {
+function renderMatchCard(m, personal = false, adminPanel = false) {
+  const management = admin && adminPanel;
   const r = result(m);
   const proposal = activeProposal(m);
   const isHome = Number(m.player_a) === currentPlayerId;
@@ -581,9 +599,9 @@ function renderMatchCard(m, personal = false) {
   const canAct = admin || ownMatch(m);
   const incoming = proposal && Number(proposal.submitted_by) !== currentPlayerId;
       return `
-        <article class="match${personal ? ' my-match' + (r ? (won ? ' my-match-win' : ' my-match-loss') : '') : ''}">
+        <article class="match${management ? ' admin-match' : ''}${personal ? ' my-match' + (r ? (won ? ' my-match-win' : ' my-match-loss') : '') : ''}">
           <div class="match-head">
-            <span>${personal ? 'Kolejka ' + esc(m.round) : 'Spotkanie ' + esc(m.id)}</span>
+            <span>${personal || management ? 'Kolejka ' + esc(m.round) : 'Spotkanie ' + esc(m.id)}</span>
             <span class="${r ? (personal && !won ? 'my-lost' : 'finished') : 'pending'}">
              ${
   r
@@ -626,7 +644,13 @@ function renderMatchCard(m, personal = false) {
           </div>
 
           `}
-          ${personal && !r ? '' : `
+          ${management ? `
+            <div class="admin-match-dates">${esc(roundDates(Number(m.round)))}</div>
+            ${!r && !proposal && deadlineInfo(m).days < 0
+              ? `<span class="my-deadline late">${Math.abs(deadlineInfo(m).days)} ${deadlineInfo(m).days === -1 ? 'dzień' : 'dni'} po terminie</span>`
+              : ''}
+          ` : ''}
+          ${(personal || management) && !r ? '' : `
           <div class="score">
             ${esc(personal && r ? personalScore(m) : scoreText(m))}
             ${personal && r ? `<small>Twój wynik · ${pointDelta > 0 ? '+' : ''}${pointDelta} pkt</small>` : ''}
@@ -661,6 +685,8 @@ ${
       >
         Wpisz / popraw wynik
       </button>
+      ${management && !r && !proposal && deadlineInfo(m).days < 0
+        ? `<button type="button" class="outline admin-walkover" data-quick-walkover="${esc(m.id)}">Wpisz walkower</button>` : ''}
     `
     : session && currentPlayerId !== null && !r && !proposal &&
       (
@@ -889,6 +915,112 @@ function renderMyDashboard(d) {
   `;
 }
 
+// ========================================
+// PANEL ADMINISTRATORA
+// ========================================
+
+function getAdminData() {
+  const games = [...matches].sort((a, b) =>
+    Number(a.round) - Number(b.round) ||
+    String(a.id).localeCompare(String(b.id), undefined, { numeric: true })
+  );
+  const played = games.filter(result);
+  const remaining = games.filter(m => !result(m));
+  const pending = remaining.filter(m => activeProposal(m)?.status === 'pending');
+  const disputed = remaining.filter(m => activeProposal(m)?.status === 'rejected');
+  // Zgłoszenie czekające na decyzję nie jest zaległym meczem bez wyniku.
+  const overdue = remaining.filter(m => !activeProposal(m) && deadlineInfo(m).days < 0);
+  const rounds = [...new Set(games.map(m => Number(m.round)))]
+    .filter(n => Number.isInteger(n) && n > 0)
+    .map(n => ({ number: n, ...deadlineInfo({ round: n }) }));
+  return {
+    total: games.length,
+    completed: played.length,
+    remaining: remaining.length,
+    progress: games.length ? Math.round(100 * played.length / games.length) : 0,
+    pending, disputed, overdue,
+    currentRounds: rounds.filter(d => d.started && d.days >= 0),
+    nextRound: rounds.find(d => !d.started)
+  };
+}
+
+function renderAdminHero(d) {
+  const count = n => adminDataComplete ? n : '—';
+  return `
+    <section class="hero admin-hero">
+      <h1>Panel administratora</h1>
+      <p>Sezon 2026/2027 · Świerczewo</p>
+      <div class="my-hero-stats">
+        <div><strong>${count(d.total)}</strong><span>Wszystkie mecze</span></div>
+        <div><strong>${count(d.completed)}</strong><span>Zakończone</span></div>
+        <div><strong>${count(d.remaining)}</strong><span>Pozostałe</span></div>
+      </div>
+      <div class="my-progress-label"><strong>Postęp sezonu</strong><span>${adminDataComplete ? d.progress + '%' : '—'}</span></div>
+      ${adminDataComplete ? `<div class="my-progress" role="progressbar" aria-label="Zakończone spotkania w całej lidze" aria-valuenow="${d.progress}" aria-valuemin="0" aria-valuemax="100">
+        <div style="width:${d.progress}%"></div>
+      </div>` : ''}
+    </section>
+  `;
+}
+
+function renderAdminDashboard(d) {
+  const categories = [
+    { key: 'overdue', title: 'Zaległe mecze', games: d.overdue, empty: 'Brak zaległych meczów bez zgłoszenia wyniku.' },
+    { key: 'pending', title: 'Wyniki do potwierdzenia', games: d.pending, empty: 'Brak wyników oczekujących na potwierdzenie.' },
+    { key: 'disputed', title: 'Spory o wynik', games: d.disputed, empty: 'Brak wyników wymagających rozstrzygnięcia.' },
+    { key: 'registration', title: 'Konta do akceptacji' }
+  ];
+  const selected = categories.find(c => c.key === adminCategory) || categories[0];
+  const rounds = adminDataComplete
+    ? d.currentRounds.map(item => `
+      <div class="admin-round">
+        <button type="button" class="admin-round-link" data-admin-round="${item.number}">Kolejka ${item.number} <span aria-hidden="true">→</span></button>
+        <p>${esc(roundDates(item.number))}</p>
+        <span class="my-deadline ${item.tone}">${esc(item.label)}</span>
+      </div>`).join('')
+    : '';
+  return `
+    <div class="admin-dashboard">
+      <div class="my-dashboard-bar">
+        <h2>Wymagają Twojej uwagi</h2>
+        <button type="button" class="outline my-refresh" id="admin-refresh">↻ Odśwież</button>
+      </div>
+      ${dashboardRefreshError ? `<p class="error" role="status">${esc(dashboardRefreshError)}</p>` : ''}
+      ${!adminDataComplete ? '<p class="error" role="status">Nie udało się pobrać pełnych danych ligi. Odśwież panel, aby wyświetlić wiarygodne liczby.</p>' : ''}
+      <div class="admin-alerts" role="group" aria-label="Sprawy wymagające uwagi">
+        ${categories.map(c => `
+          <button type="button" class="admin-alert-card admin-cat-${c.key}" data-admin-category="${c.key}" aria-pressed="${selected.key === c.key}">
+            <strong${c.key === 'registration' ? ' id="admin-registration-count" aria-live="polite"' : ''}>${c.key === 'registration' ? '…' : (adminDataComplete ? c.games.length : '—')}</strong>
+            <span>${esc(c.title)}</span>
+          </button>`).join('')}
+      </div>
+      <div class="admin-sections">
+        <section class="panel admin-section" id="admin-selected-category">
+          <h2>${esc(selected.title)}</h2>
+          ${selected.key === 'registration'
+            ? '<div id="registration-requests" aria-live="polite">Pobieranie zgłoszeń...</div>'
+            : !adminDataComplete
+              ? '<p class="my-empty">Dane niedostępne.</p>'
+              : selected.games.length
+                ? `<div class="admin-match-list">${selected.games.map(m => renderMatchCard(m, false, true)).join('')}</div>`
+                : `<p class="my-empty">${esc(selected.empty)}</p>`}
+        </section>
+        <section class="panel admin-section">
+          <h2>Trwające kolejki</h2>
+          ${rounds || `<p class="my-empty">${adminDataComplete ? 'Obecnie żadna kolejka nie trwa.' : 'Dane niedostępne.'}</p>`}
+          ${adminDataComplete && d.nextRound
+            ? `<div class="admin-round admin-next-round">
+                <h3>Następna kolejka</h3>
+                <button type="button" class="admin-round-link" data-admin-round="${d.nextRound.number}">Kolejka ${d.nextRound.number} <span aria-hidden="true">→</span></button>
+                <p>${esc(roundDates(d.nextRound.number))}</p>
+              </div>`
+            : ''}
+        </section>
+      </div>
+    </div>
+  `;
+}
+
 function render() {
    if (session && !admin && currentPlayerId === null) {
     renderPlayerLink();
@@ -1002,8 +1134,9 @@ if (registerButton) {
   }
 
   if (tab === 'mine' && !isPlayer()) tab = 'table';
-  if (tab === 'registrations' && !admin) tab = 'table';
+  if ((tab === 'registrations' || tab === 'admin') && !admin) tab = 'table';
   const myData = isPlayer() ? getMyData() : null;
+  const adminData = admin && session ? getAdminData() : null;
 
   // Tabela
   const standingsHtml = standings().map((p, i) => {
@@ -1068,7 +1201,7 @@ if (registerButton) {
     ${header()}
 
     <main class="shell">
-      ${tab === 'mine' && myData ? renderMyHero(myData) : `
+      ${adminData ? renderAdminHero(adminData) : tab === 'mine' && myData ? renderMyHero(myData) : `
       <section class="hero">
         <span class="eyebrow">SEZON LIGOWY</span>
         <h1>Razem na korcie 💗</h1>
@@ -1094,7 +1227,8 @@ if (registerButton) {
         </div>
       </section>`}
 
-      <div class="tabs">
+      <div class="tabs${adminData ? ' admin-tabs' : ''}">
+        ${adminData ? `<button class="${tab === 'admin' ? 'active' : ''}" data-tab="admin">Panel</button>` : ''}
         ${myData ? `
           <button class="${tab === 'mine' ? 'active' : ''}" data-tab="mine">
             🎾 Moje mecze
@@ -1105,21 +1239,21 @@ if (registerButton) {
           class="${tab === 'table' ? 'active' : ''}"
           data-tab="table"
         >
-          🏆 Tabela ligowa
+          ${adminData ? 'Tabela ligowa' : '🏆 Tabela ligowa'}
         </button>
 
         <button
           class="${tab === 'matches' ? 'active' : ''}"
           data-tab="matches"
         >
-          📅 Terminarz i wyniki
+          ${adminData ? 'Terminarz' : '📅 Terminarz i wyniki'}
         </button>
       ${admin ? `
     <button
       class="${tab === 'registrations' ? 'active' : ''}"
       data-tab="registrations"
     >
-      👤 Rejestracje
+      Rejestracje
     </button>
   ` : ''}
 </div>
@@ -1130,7 +1264,8 @@ if (registerButton) {
       }
 
       ${
-  admin && tab === 'registrations'
+  adminData && tab === 'admin' ? renderAdminDashboard(adminData)
+  : admin && tab === 'registrations'
   ? `
     <section class="panel">
       <h2>Zgłoszenia rejestracyjne</h2>
@@ -1252,7 +1387,7 @@ if (registerButton) {
   document.querySelector('#logout')
     ?.addEventListener('click', signOut);
 
-  document.querySelector('#my-refresh')?.addEventListener('click', async event => {
+  document.querySelector('#my-refresh, #admin-refresh')?.addEventListener('click', async event => {
     const button = event.currentTarget;
     button.disabled = true;
     try {
@@ -1273,9 +1408,31 @@ if (registerButton) {
         render();
       };
     });
-if (admin && tab === 'registrations') {
-  loadRegistrationRequests();
-}
+  if (admin && (tab === 'registrations' || tab === 'admin')) {
+    loadRegistrationRequests();
+  }
+  document.querySelectorAll('[data-admin-category]').forEach(button => {
+    button.onclick = () => {
+      if (!admin || tab !== 'admin') return;
+      adminCategory = button.dataset.adminCategory;
+      render();
+      // Retain focus after the local filter redraw.
+      document.querySelector(`[data-admin-category="${adminCategory}"]`)?.focus({ preventScroll: true });
+    };
+  });
+  document.querySelectorAll('[data-admin-round]').forEach(button => {
+    button.onclick = () => {
+      if (!admin) return;
+      const n = Number(button.dataset.adminRound);
+      if (!matches.some(m => Number(m.round) === n)) return;
+      round = n;
+      tab = 'matches';
+      render();
+    };
+  });
+  document.querySelectorAll('[data-quick-walkover]').forEach(button => {
+    button.onclick = () => editMatch(button.dataset.quickWalkover, true);
+  });
   document.querySelector('#round')
     ?.addEventListener('change', e => {
       round = Number(e.target.value);
@@ -1486,7 +1643,7 @@ async function load({ refresh = false, background = false } = {}) {
 
     // An automatic refresh should not interrupt navigation, forms or submissions.
     if (refresh && (
-      !isPlayer() || tab !== 'mine' || userId !== loadedUserId ||
+      !isActiveDashboard() || userId !== loadedUserId ||
       document.hidden || document.querySelector('#modal')?.children.length ||
       (background && document.querySelector('.my-dashboard button:disabled'))
     )) return;
@@ -1505,9 +1662,11 @@ async function load({ refresh = false, background = false } = {}) {
     whatsappUnavailable = contactError;
     admin = nextAdmin;
     currentPlayerId = nextPlayer;
+    adminDataComplete = Boolean(admin && !p.error && !m.error && !prop.error);
 
     if (newIdentity) {
-      tab = isPlayer() ? 'mine' : 'table';
+      tab = admin ? 'admin' : isPlayer() ? 'mine' : 'table';
+      adminCategory = 'overdue';
       round = 1;
     }
     const error = p.error || m.error || a.error || prop.error || account.error;
@@ -1527,7 +1686,7 @@ async function load({ refresh = false, background = false } = {}) {
     console.error('Błąd pobierania danych:', error);
     if (refresh) {
       dashboardRefreshError = 'Nie udało się odświeżyć danych. Spróbuj ponownie.';
-      if (isPlayer() && tab === 'mine' && !document.hidden &&
+      if (isActiveDashboard() && !document.hidden &&
           !document.querySelector('#modal')?.children.length &&
           (!background || !document.querySelector('.my-dashboard button:disabled'))) render();
     } else {
@@ -1817,7 +1976,7 @@ function proposeMatch(id) {
     render();
   };
 }
-function editMatch(id) {
+function editMatch(id, preferWalkover = false) {
   if (!admin) return;
 
   const m = matches.find(
@@ -1825,6 +1984,7 @@ function editMatch(id) {
   );
 
   if (!m) return;
+  const startWalkover = Boolean(m.walkover || preferWalkover);
 
   const modal = document.querySelector('#modal');
 
@@ -1844,14 +2004,14 @@ function editMatch(id) {
           <select name="result_type" id="result-type">
             <option
               value="normal"
-              ${!m.walkover ? 'selected' : ''}
+              ${!startWalkover ? 'selected' : ''}
             >
               Zwykły wynik
             </option>
 
             <option
               value="walkover"
-              ${m.walkover ? 'selected' : ''}
+              ${startWalkover ? 'selected' : ''}
             >
               Walkower
             </option>
@@ -1860,7 +2020,7 @@ function editMatch(id) {
 
         <div
           id="walkover-fields"
-          style="display:${m.walkover ? 'block' : 'none'}"
+          style="display:${startWalkover ? 'block' : 'none'}"
         >
           <label>
             Zwyciężczyni walkowera
