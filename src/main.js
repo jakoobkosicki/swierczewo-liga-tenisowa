@@ -58,6 +58,7 @@ const activeProposal = m => proposals.find(p =>
 );
 
 function clearPrivateState() {
+  resetPushState();
   loadSequence++;
   loadingData = false;
   session = null;
@@ -80,6 +81,25 @@ function clearPrivateState() {
 }
 
 async function signOut() {
+  if (pushBusy) {
+    window.alert('Poczekaj, aż zakończy się zmiana ustawień powiadomień.');
+    return;
+  }
+  if (isPlayer()) {
+    pushBusy = true;
+    updatePushControls();
+    try {
+      await disablePushBeforeLogout();
+    } catch {
+      pushBusy = false;
+      updatePushControls();
+      window.alert('Nie udało się wyłączyć powiadomień na tym urządzeniu. Spróbuj ponownie przed wylogowaniem.');
+      return;
+    }
+    pushBusy = false;
+    pushState = 'off';
+    updatePushControls();
+  }
   const { error } = await db.auth.signOut();
   if (error) {
     window.alert(error.message);
@@ -140,6 +160,271 @@ function roundDates(number) {
   );
 
   return `${format(start)} – ${format(end)}`;
+}
+
+// Web Push: zgoda wyłącznie po świadomym kliknięciu zawodniczki.
+const vapidKey = String(import.meta.env.VITE_VAPID_PUBLIC_KEY || '').trim();
+let pushState = 'checking';
+let pushMessage = '';
+let pushBusy = false;
+let pushGeneration = 0;
+let pushRegistration = null;
+let pushCheckRunning = false;
+
+function pushCapability() {
+  const ios = /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+    (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  if (ios && !navigator.standalone && !window.matchMedia('(display-mode: standalone)').matches) return 'install';
+  if (!window.isSecureContext || !('serviceWorker' in navigator) ||
+      !('PushManager' in window) || !('Notification' in window)) return 'unsupported';
+  if (!/^B[A-Za-z0-9_-]{86}$/.test(vapidKey)) return 'config';
+  return 'ready';
+}
+
+function pushTimeout(promise, ms = 10000) {
+  let timer;
+  return Promise.race([
+    promise,
+    new Promise((_, reject) => {
+      timer = setTimeout(() => reject(new Error('Timeout')), ms);
+    })
+  ]).finally(() => clearTimeout(timer));
+}
+
+function resetPushState() {
+  pushGeneration++;
+  pushState = 'checking';
+  pushMessage = '';
+  pushCheckRunning = false;
+}
+
+function pushCurrent(uid, generation) {
+  return isPlayer() && !recoveringPassword && session?.user?.id === uid &&
+    generation === pushGeneration;
+}
+
+function pushKeyBytes() {
+  const s = vapidKey.replace(/-/g, '+').replace(/_/g, '/');
+  return Uint8Array.from(atob(s + '='.repeat((4 - s.length % 4) % 4)), c => c.charCodeAt(0));
+}
+
+function pushSameKey(sub) {
+  const key = sub?.options?.applicationServerKey;
+  if (!key) return false;
+  const expected = pushKeyBytes();
+  const existing = new Uint8Array(key);
+  return existing.length === expected.length && existing.every((v, i) => v === expected[i]);
+}
+
+async function preparePush() {
+  if (!pushRegistration) {
+    // No caching/fetch interception. The worker only receives notifications.
+    pushRegistration = pushTimeout(navigator.serviceWorker.register('/sw.js', {
+      scope: '/', updateViaCache: 'none'
+    })).then(reg => reg.active ? reg : pushTimeout(navigator.serviceWorker.ready))
+      .catch(error => { pushRegistration = null; throw error; });
+  }
+  return pushRegistration;
+}
+
+async function pushRpc(name, args) {
+  const { data, error } = await db.rpc(name, args);
+  if (error) throw error;
+  return data;
+}
+
+function renderPushControls() {
+  const text = {
+    checking: 'Sprawdzamy ustawienia powiadomień…',
+    install: 'Na iPhonie lub iPadzie dodaj ligę do ekranu początkowego: w Safari wybierz Udostępnij → Do ekranu początkowego, a potem otwórz ikonę ligi (iOS/iPadOS 16.4 lub nowszy).',
+    unsupported: 'Ta przeglądarka nie obsługuje powiadomień. Spróbuj w aktualnej wersji Chrome, Edge, Firefox lub z ikony ligi na urządzeniu Apple.',
+    config: 'Powiadomienia nie są jeszcze skonfigurowane.',
+    denied: 'Powiadomienia są zablokowane. Możesz zmienić zgodę w ustawieniach przeglądarki lub telefonu.',
+    off: 'Przypomnienia 7 i 2 dni przed terminem oraz informacje o zgłoszeniu i zatwierdzeniu wyniku.',
+    on: 'Powiadomienia ligowe są włączone na tym urządzeniu.',
+    error: 'Nie udało się sprawdzić ustawień. Spróbuj ponownie.'
+  }[pushState] || '';
+  const button = pushBusy
+    ? '<button type="button" class="outline" disabled>Proszę czekać…</button>'
+    : pushState === 'on'
+      ? '<button type="button" class="outline" data-push-action="disable">Wyłącz powiadomienia</button>'
+      : pushState === 'off'
+        ? '<button type="button" data-push-action="enable">Włącz powiadomienia</button>'
+        : pushState === 'error'
+          ? '<button type="button" class="outline" data-push-action="refresh">Spróbuj ponownie</button>'
+          : '';
+  return `<div class="push-copy"><strong>Powiadomienia na telefonie</strong>
+    <p>${esc(text)}</p>
+    ${pushMessage ? `<p class="push-feedback" role="status">${esc(pushMessage)}</p>` : ''}
+    </div><div class="push-actions">${pushState === 'on' ? '<span class="push-enabled">● Włączone</span>' : ''}${button}</div>`;
+}
+
+function updatePushControls() {
+  if (!isPlayer()) return;
+  const el = document.getElementById('league-push-controls');
+  if (el) el.innerHTML = renderPushControls();
+}
+
+async function inspectPush() {
+  if (!isPlayer() || recoveringPassword || pushBusy || pushCheckRunning) return;
+  const uid = session.user.id;
+  const generation = pushGeneration;
+  pushCheckRunning = true;
+  try {
+    const capability = pushCapability();
+    if (capability !== 'ready') {
+      pushState = capability;
+    } else {
+      const reg = await preparePush();
+      const sub = await pushTimeout(reg.pushManager.getSubscription());
+      const registered = sub && await pushRpc('league_push_status', {p_endpoint: sub.endpoint});
+      if (!pushCurrent(uid, generation) || pushBusy) return;
+      pushState = registered === true ? 'on' :
+        Notification.permission === 'denied' ? 'denied' : 'off';
+    }
+  } catch {
+    if (pushCurrent(uid, generation) && !pushBusy) pushState = 'error';
+  } finally {
+    if (pushCurrent(uid, generation)) {
+      pushCheckRunning = false;
+      if (!pushBusy) updatePushControls();
+    }
+  }
+}
+
+async function removePushSubscription(sub) {
+  // Either the league registration is removed, or the provider subscription
+  // is invalidated. Both normally succeed; do not silently fail both.
+  let removed = false;
+  let unsubscribed = false;
+  try {
+    await pushRpc('unregister_league_push', {p_endpoint: sub.endpoint});
+    removed = true;
+  } catch {}
+  try {
+    unsubscribed = await pushTimeout(sub.unsubscribe());
+    if (!unsubscribed) {
+      const reg = await navigator.serviceWorker.getRegistration('/');
+      unsubscribed = !(await reg?.pushManager.getSubscription());
+    }
+  } catch {}
+  if (!removed && !unsubscribed) throw new Error('Nie udało się wyłączyć powiadomień.');
+}
+
+async function togglePush(action) {
+  if (!isPlayer() || recoveringPassword || pushBusy) return;
+  if (action === 'refresh') { pushMessage = ''; return inspectPush(); }
+  if (!['enable', 'disable'].includes(action) || pushCapability() !== 'ready') return;
+  const uid = session.user.id;
+  const generation = pushGeneration;
+  pushBusy = true;
+  pushMessage = '';
+  updatePushControls();
+  let created = null;
+  try {
+    if (action === 'enable') {
+      // Permission request must run directly in a user-initiated handler.
+      const permission = Notification.permission === 'granted' ? 'granted' :
+        await Notification.requestPermission();
+      if (!pushCurrent(uid, generation)) return;
+      if (permission !== 'granted') {
+        pushState = permission === 'denied' ? 'denied' : 'off';
+        pushMessage = 'Nie włączono powiadomień.';
+        return;
+      }
+    }
+    const reg = await preparePush();
+    let sub = await pushTimeout(reg.pushManager.getSubscription());
+    if (!pushCurrent(uid, generation)) return;
+    if (action === 'disable') {
+      if (sub) await removePushSubscription(sub);
+      if (pushCurrent(uid, generation)) {
+        pushState = Notification.permission === 'denied' ? 'denied' : 'off';
+        pushMessage = 'Powiadomienia zostały wyłączone na tym urządzeniu.';
+      }
+      return;
+    }
+    if (sub) {
+      const mine = await pushRpc('league_push_status', {p_endpoint: sub.endpoint});
+      if (!pushCurrent(uid, generation)) return;
+      if (mine === true && pushSameKey(sub)) {
+        pushState = 'on';
+        return;
+      }
+      // Never reuse a subscription belonging to another account.
+      await removePushSubscription(sub);
+      if (await pushTimeout(reg.pushManager.getSubscription())) throw new Error('Stara subskrypcja jest nadal aktywna.');
+      sub = null;
+    }
+    if (!pushCurrent(uid, generation)) return;
+    sub = await pushTimeout(reg.pushManager.subscribe({
+      userVisibleOnly: true, applicationServerKey: pushKeyBytes()
+    }));
+    created = sub;
+    if (!pushCurrent(uid, generation)) {
+      await sub.unsubscribe().catch(() => {});
+      return;
+    }
+    const json = sub.toJSON();
+    if (!json.endpoint || !json.keys?.p256dh || !json.keys?.auth) throw new Error('Brak kluczy subskrypcji.');
+    // Check the actual auth session before making the account-bound write.
+    const live = await db.auth.getSession();
+    if (live.error || live.data.session?.user?.id !== uid || !pushCurrent(uid, generation)) throw new Error('Sesja uległa zmianie.');
+    await pushRpc('register_league_push', {
+      p_endpoint: json.endpoint, p_p256dh: json.keys.p256dh, p_auth: json.keys.auth
+    });
+    if (!pushCurrent(uid, generation)) {
+      await sub.unsubscribe().catch(() => {});
+      return;
+    }
+    created = null;
+    pushState = 'on';
+    pushMessage = 'Gotowe! Powiadomienia ligowe są włączone.';
+  } catch {
+    if (created) await created.unsubscribe().catch(() => {});
+    if (pushCurrent(uid, generation)) {
+      pushState = 'error';
+      pushMessage = 'Nie udało się zmienić ustawień. Spróbuj ponownie.';
+    }
+  } finally {
+    pushBusy = false;
+    if (pushCurrent(uid, generation)) updatePushControls();
+    else if (isPlayer()) inspectPush();
+  }
+}
+
+async function disablePushBeforeLogout() {
+  if (!('serviceWorker' in navigator)) return;
+  const reg = await pushTimeout(navigator.serviceWorker.getRegistration('/'));
+  if (!reg || !reg.pushManager) return;
+  const sub = await pushTimeout(reg.pushManager.getSubscription());
+  if (sub) await removePushSubscription(sub);
+  // Remove existing notifications from this device on logout.
+  try { for (const n of await reg.getNotifications()) n.close(); } catch {}
+}
+
+function followPushLink() {
+  if (!isPlayer() || recoveringPassword) return false;
+  const u = new URL(location.href);
+  const matchId = u.searchParams.get('match');
+  if (matchId === null) return false;
+  const match = matches.find(m => String(m.id) === matchId && ownMatch(m));
+  u.searchParams.delete('match');
+  history.replaceState(history.state, '', u.pathname + u.search + u.hash);
+  if (!match) return false;
+  tab = 'mine';
+  return matchId;
+}
+
+function focusPushMatch(id) {
+  if (id === false) return;
+  requestAnimationFrame(() => {
+    const card = [...document.querySelectorAll('[data-personal-match]')].find(el => el.dataset.personalMatch === id);
+    if (!card || !isPlayer()) return;
+    card.classList.add('push-match-focus');
+    card.focus({preventScroll: true});
+    card.scrollIntoView({block: 'center', behavior: 'smooth'});
+  });
 }
 
 // ========================================
@@ -599,7 +884,7 @@ function renderMatchCard(m, personal = false, adminPanel = false) {
   const canAct = admin || ownMatch(m);
   const incoming = proposal && Number(proposal.submitted_by) !== currentPlayerId;
       return `
-        <article class="match${management ? ' admin-match' : ''}${personal ? ' my-match' + (r ? (won ? ' my-match-win' : ' my-match-loss') : '') : ''}">
+        <article class="match${management ? ' admin-match' : ''}${personal ? ' my-match' + (r ? (won ? ' my-match-win' : ' my-match-loss') : '') : ''}" ${personal ? `data-personal-match="${esc(m.id)}" tabindex="-1"` : ''}>
           <div class="match-head">
             <span>${personal || management ? 'Kolejka ' + esc(m.round) : 'Spotkanie ' + esc(m.id)}</span>
             <span class="${r ? (personal && !won ? 'my-lost' : 'finished') : 'pending'}">
@@ -869,6 +1154,7 @@ function renderMyDashboard(d) {
       ${whatsappUnavailable ? '<p class="hint" role="status">Nie udało się pobrać kontaktów WhatsApp. Wybierz Odśwież, aby spróbować ponownie.</p>' : ''}
       <section class="panel my-section my-updates" id="my-updates">
         <h2>🔔 Powiadomienia</h2>
+        <div class="league-push-controls" id="league-push-controls">${renderPushControls()}</div>
         ${d.incoming.length ? `<p class="my-alert my-alert-action">Wyniki do Twojego potwierdzenia: <strong>${d.incoming.length}</strong></p>` : ''}
         ${d.waiting.length ? `<p class="my-alert">Twoje zgłoszenia oczekujące na potwierdzenie: <strong>${d.waiting.length}</strong></p>` : ''}
         ${d.disputed.length ? `<p class="my-alert my-alert-warning">Wyniki zakwestionowane (decyzja administratora): <strong>${d.disputed.length}</strong></p>` : ''}
@@ -1396,6 +1682,10 @@ if (registerButton) {
       button.disabled = false;
     }
   });
+  document.querySelector('#league-push-controls')?.addEventListener('click', event => {
+    const button = event.target.closest('[data-push-action]');
+    if (button) togglePush(button.dataset.pushAction);
+  });
   document.querySelector('#my-notifications')?.addEventListener('click', () => {
     document.querySelector('#my-updates')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   });
@@ -1665,6 +1955,7 @@ async function load({ refresh = false, background = false } = {}) {
     adminDataComplete = Boolean(admin && !p.error && !m.error && !prop.error);
 
     if (newIdentity) {
+      resetPushState();
       tab = admin ? 'admin' : isPlayer() ? 'mine' : 'table';
       adminCategory = 'overdue';
       round = 1;
@@ -1680,7 +1971,10 @@ async function load({ refresh = false, background = false } = {}) {
     }).format(new Date());
     const dayChanged = dashboardDay !== lastDashboardDay;
     lastDashboardDay = dashboardDay;
-    if (!background || changed || newIdentity || hadRefreshError || dayChanged) render();
+    const pushMatch = !p.error && !m.error ? followPushLink() : false;
+    if (!background || changed || newIdentity || hadRefreshError || dayChanged || pushMatch !== false) render();
+    focusPushMatch(pushMatch);
+    if (isPlayer() && (!background || newIdentity)) inspectPush();
   } catch (error) {
     if (sequence !== loadSequence || recoveringPassword) return;
     console.error('Błąd pobierania danych:', error);
@@ -2356,13 +2650,32 @@ async function setup() {
         }, 0);
       }
     } else if (event === 'SIGNED_OUT') {
+      const wasPlayer = isPlayer();
+      if (wasPlayer) setTimeout(async () => {
+        if (session) return;
+        try {
+          const reg = await navigator.serviceWorker?.getRegistration('/');
+          const sub = await reg?.pushManager?.getSubscription();
+          if (!session && sub) await sub.unsubscribe();
+          if (!session && reg) for (const n of await reg.getNotifications()) n.close();
+        } catch {}
+      }, 0);
       clearPrivateState();
       setTimeout(render, 0);
     }
   });
 
+  // Manifest and touch icon are also linked in the document head.
+  for (const [rel, href] of [['manifest', '/manifest.webmanifest'], ['apple-touch-icon', '/apple-touch-icon.png']]) {
+    if (!document.querySelector(`link[rel="${rel}"]`)) {
+      const link = document.createElement('link');
+      link.rel = rel;
+      link.href = href;
+      document.head.append(link);
+    }
+  }
   await load();
-
+  window.addEventListener('focus', () => { if (isPlayer()) inspectPush(); });
   // Refresh only the visible personal panel; do not overwrite an open result form.
   setInterval(() => {
     if (!recoveringPassword && !loadingData && isPlayer() && tab === 'mine' &&

@@ -688,3 +688,24 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px s
   .admin-section > h2 { font-size: 18px; }
   .admin-match { padding: 12px; }
 }
+
+/* Web Push – only the private player dashboard. */
+.league-push-controls {
+  display:flex; align-items:center; justify-content:space-between; gap:14px;
+  padding:15px; margin:0 0 15px; border:1px solid #e6dff5;
+  background:#f7f4fe; border-radius:14px;
+}
+.push-copy { flex:1; min-width:0; }
+.push-copy strong { color:#45405e; font-size:15px; }
+.push-copy p { margin:6px 0 0; color:#686478; font-size:13px; line-height:1.5; }
+.push-copy .push-feedback { color:#6450a8; font-weight:600; }
+.push-actions { display:grid; justify-items:end; gap:7px; }
+.push-actions button { min-height:44px; font-size:13px; padding:10px 14px; white-space:normal; }
+.push-enabled { font-weight:650; font-size:12px; color:#287952; }
+.my-match.push-match-focus { outline:3px solid #8c72d9; outline-offset:3px; scroll-margin:16px; }
+@media(max-width:600px) {
+  .league-push-controls { align-items:stretch; flex-direction:column; gap:10px; padding:12px; }
+  .push-actions { justify-items:stretch; }
+  .push-enabled { text-align:left; }
+  .push-actions button { width:100%; }
+}
