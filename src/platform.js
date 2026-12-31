@@ -1,5 +1,6 @@
 import { createClient } from '@supabase/supabase-js';
 import './platform.css';
+import { mountCompetition } from './competition.js';
 
 /**
  * Punkt wejścia platformy. Stary moduł main.js pozostaje nietknięty.
@@ -159,7 +160,7 @@ function registration(t) {
       <label>${t.format === 'doubles' ? 'Imię i nazwisko pierwszej osoby' : 'Imię i nazwisko'}<input name="name" autocomplete="name" required minlength="3" maxlength="100" placeholder="Imię i nazwisko"></label>
       ${t.format === 'doubles' ? '<label>Imię i nazwisko drugiej osoby<input name="partner" required minlength="3" maxlength="100" placeholder="Imię i nazwisko partnera / partnerki"></label>' : ''}
       <label>Numer telefonu do kontaktu<input name="phone" type="tel" inputmode="tel" autocomplete="tel" required maxlength="30" placeholder="+48 000 000 000"></label>
-      <label class="ts-check"><input type="checkbox" name="contact" required><span>Potwierdzam, że organizator może skontaktować się w sprawie tego turnieju. Numer nie jest publiczny. W przypadku debla mam zgodę drugiej osoby na podanie jej imienia i nazwiska.</span></label>
+      <label class="ts-check"><input type="checkbox" name="contact" required><span>Potwierdzam, że organizator może skontaktować się w sprawie tego turnieju. Numer nie jest publiczny. Imię i nazwisko mogą pojawić się w opublikowanych terminarzach oraz wynikach. W przypadku debla mam zgodę drugiej osoby na podanie jej imienia i nazwiska.</span></label>
       <button class="ts-button ts-button-block" type="submit">Wyślij zgłoszenie</button>
       <p class="ts-form-message" id="ts-registration-message" role="status" aria-live="polite"></p>
     </form>
@@ -171,7 +172,7 @@ function entryTable(t) {
   const canReview = ['open','closed'].includes(t.status);
   const items = entries.map(e => `<article class="ts-entry">
     <div><strong>${esc(e.full_name)}${e.partner_name?' / '+esc(e.partner_name):''}</strong>
-      <a class="ts-text-link ts-phone" href="tel:${esc(e.phone)}">${esc(e.phone)}</a>
+      ${e.phone?`<a class="ts-text-link ts-phone" href="tel:${esc(e.phone)}">${esc(e.phone)}</a>`:'<span class="ts-muted">Brak telefonu</span>'}
       <span class="ts-entry-status ts-entry-${esc(e.status)}">${esc(entryNames[e.status])}</span>
     </div>
     ${canReview ? `<div class="ts-entry-actions">
@@ -211,7 +212,8 @@ function detailPage(t) {
       </section>
       ${t.status==='open' ? registration(t) : `<section class="ts-panel"><h2>${esc(statusNames[t.status])}</h2><p>${esc(closedMessage[t.status])}</p></section>`}
     </div>
-    ${isAdmin ? entryTable(t) : ''}`);
+    ${isAdmin ? entryTable(t) : ''}
+    <section class="ts-panel tc-panel" id="ts-competition" hidden></section>`);
   const copy = document.querySelector('#ts-copy-link');
   if (copy) copy.onclick = async () => {
     const message = document.querySelector('#ts-copy-message');
@@ -220,6 +222,7 @@ function detailPage(t) {
   };
   document.querySelector('#ts-register')?.addEventListener('submit', event => register(event,t));
   document.querySelectorAll('[data-ts-review]').forEach(button => button.onclick = () => reviewEntry(button,t));
+  void mountCompetition({root:document.querySelector('#ts-competition'),db,t,isAdmin,entries,entriesError});
 }
 function optionList(names, current, allowed = Object.keys(names)) {
   return allowed.map(key => `<option value="${esc(key)}" ${key===current?'selected':''}>${esc(names[key])}</option>`).join('');
