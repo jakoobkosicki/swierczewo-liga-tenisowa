@@ -1,0 +1,188 @@
+/* Warstwa platformy. Wszystkie selektory są odseparowane od stylów ligi. */
+.ts-nav,.ts-main,.ts-footer{
+  --ts-ink:#19392f;--ts-muted:#68796e;--ts-green:#215a40;--ts-dark:#123e31;--ts-line:#e3e9e3;--ts-bg:#f5f7f3;
+  box-sizing:border-box;font-family:Inter,system-ui,-apple-system,'Segoe UI',sans-serif;color:var(--ts-ink);
+}
+.ts-nav *, .ts-main *, .ts-footer *{box-sizing:border-box}
+body.ts-portal{margin:0;background:#f5f7f3;color:#19392f;min-height:100vh}
+.ts-nav{background:#fff;border-bottom:1px solid #e3e9e3;position:relative;z-index:2}
+.ts-nav-inner{max-width:1120px;padding:13px 24px;margin:auto;display:flex;align-items:center;justify-content:space-between;gap:14px}
+.ts-brand{display:flex;align-items:center;gap:5px;font-weight:650;font-size:17px;color:#294a3e;text-decoration:none;letter-spacing:-.3px;white-space:nowrap;line-height:1.3}
+.ts-brand strong{font-weight:850}
+.ts-brand-dot{font-size:20px;margin-right:2px}
+.ts-nav-links{display:flex;gap:6px;align-items:center}
+.ts-nav-links a{font-size:13px;font-weight:650;color:#5d7164;text-decoration:none;padding:9px 14px;border-radius:8px;white-space:nowrap}
+.ts-nav-links a[aria-current="page"]{color:#21583f;background:#e6efe7}
+.ts-nav-links a:hover{background:#f0f3ef}
+.ts-nav a:focus-visible,.ts-main a:focus-visible,.ts-main button:focus-visible,.ts-main input:focus-visible,.ts-main select:focus-visible,.ts-main textarea:focus-visible{outline:3px solid #70b18b;outline-offset:3px}
+.ts-main{max-width:1120px;margin:0 auto;padding:32px 24px 10px}
+.ts-main h1,.ts-main h2,.ts-main h3{margin:0;color:inherit;line-height:1.15;letter-spacing:-.035em}
+.ts-main h1{font-size:clamp(29px,4.2vw,48px)}
+.ts-main h2{font-size:23px}
+.ts-main p{line-height:1.6;margin:0}
+.ts-overline{font-size:11px;letter-spacing:.13em;font-weight:800;text-transform:uppercase;color:#648273;display:block;margin-bottom:12px}
+.ts-hero{position:relative;isolation:isolate;overflow:hidden;border-radius:28px;background:#153e32;color:#fff;min-height:350px;padding:50px 48px;display:flex;align-items:center;box-shadow:0 12px 30px #25422c14}
+.ts-hero-copy{position:relative;z-index:1;max-width:52%}
+.ts-hero .ts-overline{color:#c6e7c4;font-size:11px}
+.ts-hero h1{font-size:clamp(36px,5vw,63px);color:#fff;font-weight:830;letter-spacing:-.055em;line-height:1.03}
+.ts-hero p{margin:17px 0 25px;color:#d4e4d7;font-size:16px;max-width:400px}
+.ts-hero-actions{display:flex;gap:9px;flex-wrap:wrap}
+.ts-court{position:absolute;z-index:0;right:-14%;top:-19%;width:67%;height:145%;background:linear-gradient(130deg,#aebf83,#6c9c75 45%,#4a7b63);transform:rotate(-15deg);border-radius:8px;box-shadow:0 0 0 18px #60886a55;overflow:hidden}
+.ts-court:before{content:"";position:absolute;inset:8%;background:linear-gradient(115deg,#cf865f 0%,#b86c4b 52%,#ce8b64 100%);box-shadow:0 0 18px #352a1e2c}
+.ts-court-lines{position:absolute;inset:16% 13%;border:2px solid #f6f0cef0;box-shadow:inset 0 0 0 16px #b4714d50}
+.ts-court-lines:before,.ts-court-lines:after{content:"";position:absolute;left:15%;right:15%;border-top:2px solid #f6f0cef0}
+.ts-court-lines:before{top:25%}.ts-court-lines:after{bottom:25%}
+.ts-court-lines i,.ts-court-lines b{position:absolute;top:0;bottom:0;border-left:2px solid #f6f0cef0}
+.ts-court-lines i{left:15%}.ts-court-lines b{right:15%}
+.ts-court-lines em{position:absolute;left:50%;top:25%;bottom:25%;border-left:2px solid #f6f0cef0}
+.ts-court-lines em:after{content:"";position:absolute;left:-140px;right:-140px;top:50%;border-top:4px solid #fdfcf3;box-shadow:0 6px 6px #2b1f1b6e}
+.ts-court-ball{width:63px;height:63px;background:radial-gradient(circle at 30% 23%,#ebf3ab,#cadd6b 50%,#91a64a);border-radius:50%;position:absolute;bottom:27%;left:30%;box-shadow:15px 16px 27px #322c235e;transform:rotate(-26deg);overflow:hidden}
+.ts-court-ball:before,.ts-court-ball:after{content:"";position:absolute;border:3px solid #f9f9e9;width:70px;height:50px;border-radius:100%}
+.ts-court-ball:before{top:-29px;left:-4px}.ts-court-ball:after{bottom:-29px;left:-4px}
+.ts-button,.ts-outline-button,.ts-small-button{
+  display:inline-flex;align-items:center;justify-content:center;gap:7px;border-radius:10px;padding:12px 17px;border:1px solid transparent;
+  background:#255d43;color:#fff;font:inherit;font-size:14px;font-weight:720;line-height:1.2;text-decoration:none;cursor:pointer;min-height:45px;text-align:center;transition:background .15s,box-shadow .15s
+}
+.ts-button:hover,.ts-small-button:hover{background:#194931;color:#fff;filter:none}
+.ts-button:disabled,.ts-small-button:disabled{opacity:.55;cursor:wait}
+.ts-button-light{background:#edf5dc;color:#163d2f}.ts-button-light:hover{background:#dceccb;color:#163d2f}
+.ts-button-ghost{background:transparent;border-color:#a2baaa;color:#fff}.ts-button-ghost:hover{background:#ffffff17}
+.ts-button-block{display:flex;width:100%;margin-top:16px;justify-content:space-between}
+.ts-outline-button{background:#fff;border-color:#dbe5dc;color:#285d43}.ts-outline-button:hover{background:#eef4ee;color:#285d43}
+.ts-home-modules{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-top:22px}
+.ts-module{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:14px;padding:24px;border:1px solid #e2e8e2;border-radius:20px;text-decoration:none;color:#234635;min-width:0;transition:transform .15s,box-shadow .15s}
+.ts-module:hover{transform:translateY(-2px);box-shadow:0 10px 24px #2648310e}
+.ts-module h2{font-size:22px;margin-bottom:7px}
+.ts-module p{font-size:13px;color:#61756a}
+.ts-module-league{background:#f0eafa;border-color:#e6dcf5;color:#6446a5}
+.ts-module-league p{color:#716581}
+.ts-module-tour{background:#e8f1e7;border-color:#d9e7d8}
+.ts-module-icon{display:grid;place-items:center;width:53px;height:53px;border-radius:15px;background:#ffffffa8;font-size:25px}
+.ts-module-arrow{font-size:23px;font-weight:700}
+.ts-home-note{margin-top:19px;color:#6b7b71;text-align:center;font-size:13px}
+.ts-page-head{display:flex;align-items:flex-end;justify-content:space-between;gap:20px;margin-bottom:25px}
+.ts-page-head p{margin-top:9px;color:#68796e;font-size:15px}
+.ts-page-head .ts-button{flex:none}
+.ts-filters{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 22px}
+.ts-filters a{font-size:13px;line-height:1.2;color:#536c5c;font-weight:700;padding:10px 16px;border:1px solid #e1e9e1;background:#fff;border-radius:999px;text-decoration:none}
+.ts-filters a[aria-current="page"]{background:#265e43;color:#fff;border-color:#265e43}
+.ts-filters a:hover{border-color:#9bb8a4}
+.ts-tournament-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.ts-tournament-card,.ts-panel{background:#fff;border:1px solid #e2e8e2;border-radius:18px;padding:25px;box-shadow:0 5px 15px #1a402509;min-width:0}
+.ts-tournament-card{display:flex;flex-direction:column;gap:12px;padding:21px}
+.ts-card-top{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.ts-card-sport{display:grid;place-items:center;background:#ebf3e8;border-radius:12px;padding:10px 12px;font-size:22px}
+.ts-pill{display:inline-flex;font-size:11px;font-weight:750;line-height:1.2;border-radius:999px;padding:7px 10px;background:#eef0ec;color:#5c6e5f}
+.ts-pill-open{background:#e3f2e5;color:#26603e}
+.ts-pill-running{background:#fff0d4;color:#8a5b09}
+.ts-pill-cancelled{background:#f8e8e8;color:#8d3c3c}
+.ts-pill-draft{background:#f0ebfb;color:#6b4aa3}
+.ts-card-meta{font-size:12px;font-weight:700;color:#6b8271}
+.ts-tournament-card h2{font-size:21px;overflow-wrap:anywhere}
+.ts-tournament-card h2 a{color:inherit;text-decoration:none}
+.ts-event-meta{font-size:13px;color:#68796e}
+.ts-capacity{font-size:12px;color:#63766a;margin-top:7px}
+.ts-capacity-label{display:flex;align-items:center;justify-content:space-between;gap:7px}
+.ts-capacity-label span:first-child{font-weight:750;color:#285d43}
+.ts-progress{height:7px;background:#e8eee8;border-radius:99px;overflow:hidden;margin-top:7px}
+.ts-progress span{display:block;height:100%;background:#76a984;border-radius:99px}
+.ts-tournament-card .ts-button{margin-top:auto}
+.ts-empty{min-height:280px;display:grid;justify-items:center;align-content:center;gap:12px;text-align:center}
+.ts-empty h2{max-width:480px}
+.ts-empty p{color:#6b7b71;font-size:14px}
+.ts-empty-icon{font-size:36px;margin-bottom:8px;background:#eef4e9;width:70px;height:70px;border-radius:22px;display:grid;place-items:center}
+.ts-back,.ts-text-link{color:#275e43;font-size:14px;font-weight:700;text-decoration:none;overflow-wrap:anywhere}
+.ts-back{display:inline-block;margin-bottom:17px}
+.ts-text-link:hover,.ts-back:hover{text-decoration:underline}
+.ts-detail-hero{background:linear-gradient(120deg,#e1efdb,#eff4e9);padding:30px;border-radius:22px;border:1px solid #dfe9db;margin-bottom:20px}
+.ts-detail-hero h1{margin-top:13px;overflow-wrap:anywhere}
+.ts-detail-hero p{margin-top:9px;font-weight:700;color:#617b66}
+.ts-detail-hero .ts-overline{margin:0}
+.ts-detail-hero .ts-capacity{max-width:480px;margin-top:25px}
+.ts-event-facts{display:flex;gap:8px;flex-wrap:wrap;margin-top:20px;font-size:14px;font-weight:600}
+.ts-event-facts span{background:#ffffffad;border-radius:9px;padding:10px 13px}
+.ts-detail-grid{display:grid;grid-template-columns:1fr 1fr;align-items:start;gap:16px}
+.ts-panel h2{margin-bottom:13px}
+.ts-panel p{font-size:14px;color:#526b5c;overflow-wrap:anywhere}
+.ts-description{white-space:pre-wrap}
+.ts-detail-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:18px}
+.ts-muted{font-size:13px!important;color:#6b7b71!important}
+.ts-form{display:grid;gap:13px;margin-top:17px}
+.ts-form label{display:block;margin:0;font:inherit;font-weight:650;font-size:13px;line-height:1.5;color:#365542}
+.ts-form input,.ts-form select,.ts-form textarea{
+  appearance:none;display:block;width:100%;min-width:0;border:1px solid #d6e0d6;background:#fff;color:#203e30;border-radius:9px;padding:12px;min-height:46px;font:inherit;font-size:16px;font-weight:450;margin-top:5px
+}
+.ts-form select{appearance:auto}
+.ts-form textarea{resize:vertical;min-height:120px}
+.ts-form .ts-check{display:flex;align-items:flex-start;gap:9px;font-size:12px;font-weight:450;line-height:1.5}
+.ts-form .ts-check input{appearance:auto;flex:none;width:17px;min-height:17px;height:17px;margin:3px 0 0;accent-color:#286043}
+.ts-form .ts-button-block{margin-top:0;justify-content:center}
+.ts-form-message{min-height:0;font-size:13px!important;color:#285d43!important;font-weight:600;overflow-wrap:anywhere}
+.ts-form-message:empty{display:none}
+.ts-form-message.ts-message-error{color:#a63d38!important}
+.ts-warning{border:1px solid #e6d9b7;background:#fdf7e8;border-radius:10px;padding:11px;color:#86661d!important;font-size:13px!important;margin:10px 0!important}
+.ts-fields{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.ts-editor{max-width:720px}
+.ts-admin-panel{margin-top:16px}
+.ts-section-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.ts-admin-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:12px}
+.ts-admin-stats span{display:grid;justify-items:center;gap:5px;padding:14px 7px;background:#f0f5ef;border-radius:12px;color:#66796b;font-size:12px;text-align:center}
+.ts-admin-stats b{font-size:28px;color:#2c6548}
+.ts-entry{display:flex;justify-content:space-between;align-items:center;gap:10px;border-top:1px solid #e6ece6;padding:14px 0}
+.ts-entry>div:first-child{display:flex;flex-direction:column;gap:6px;min-width:0;overflow-wrap:anywhere}
+.ts-entry strong{font-size:15px;color:#2a4938}
+.ts-phone{font-weight:500;font-size:13px}
+.ts-entry-status{font-size:11px;color:#8c641b;font-weight:650}
+.ts-entry-confirmed{color:#237049}.ts-entry-rejected{color:#a34b46}
+.ts-entry-actions{display:flex;gap:5px;flex-wrap:wrap;justify-content:flex-end}
+.ts-small-button{padding:9px 13px;min-height:38px;font-size:12px}
+.ts-small-outline{color:#506c58;background:white;border-color:#d7e3d9}
+.ts-small-outline:hover{background:#eaf1ea;color:#285d43}
+.ts-footer{text-align:center;padding:35px 20px;font-size:12px;color:#76857a}
+.ts-footer span{padding:0 5px}
+@media(max-width:850px){
+  .ts-tournament-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .ts-hero{min-height:310px;padding:35px}
+  .ts-hero-copy{max-width:62%}
+  .ts-court{right:-27%;width:80%}
+}
+@media(max-width:600px){
+  .ts-nav-inner{padding:10px 13px;gap:8px}
+  .ts-brand{font-size:14px;letter-spacing:-.5px;gap:3px}
+  .ts-brand-dot{font-size:15px;margin-right:0}
+  .ts-nav-links{gap:0}
+  .ts-nav-links a{font-size:12px;padding:8px 8px}
+  .ts-main{padding:15px 13px 8px}
+  .ts-hero{min-height:350px;align-items:flex-start;border-radius:20px;padding:25px 20px}
+  .ts-hero-copy{max-width:100%}
+  .ts-hero h1{font-size:42px}
+  .ts-hero p{font-size:14px;margin:13px 0 20px;max-width:88%}
+  .ts-court{top:54%;right:-30%;width:96%;height:85%;opacity:.48}
+  .ts-hero-actions{display:grid;grid-template-columns:1fr;max-width:220px;gap:7px}
+  .ts-button,.ts-outline-button{min-height:46px}
+  .ts-home-modules{grid-template-columns:1fr;gap:10px;margin-top:13px}
+  .ts-module{padding:18px;gap:12px;border-radius:16px}
+  .ts-module h2{font-size:20px}
+  .ts-module-icon{width:46px;height:46px;font-size:22px}
+  .ts-page-head{align-items:flex-start;gap:13px;flex-direction:column;margin-bottom:16px}
+  .ts-page-head h1{font-size:31px}
+  .ts-page-head .ts-overline{margin-bottom:8px}
+  .ts-filters{gap:6px;margin-bottom:15px}
+  .ts-filters a{padding:9px 12px;font-size:12px}
+  .ts-tournament-grid,.ts-detail-grid{grid-template-columns:minmax(0,1fr);gap:12px}
+  .ts-tournament-card,.ts-panel{padding:18px;border-radius:16px}
+  .ts-detail-hero{padding:20px;border-radius:18px;margin-bottom:12px}
+  .ts-detail-hero h1{font-size:30px}
+  .ts-event-facts{gap:5px;font-size:12px}
+  .ts-event-facts span{padding:8px 10px}
+  .ts-entry{align-items:flex-start;flex-direction:column}
+  .ts-entry-actions{justify-content:flex-start}
+  .ts-footer{padding:24px 10px;font-size:12px}
+}
+@media(max-width:360px){
+  .ts-nav-inner{flex-wrap:wrap;justify-content:center;padding:7px 9px}
+  .ts-nav-links{justify-content:center;flex:1}
+  .ts-fields{grid-template-columns:1fr}
+  .ts-hero h1{font-size:37px}
+}
+@media(prefers-reduced-motion:reduce){.ts-module,.ts-button{transition:none}}
