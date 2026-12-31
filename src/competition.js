@@ -38,6 +38,45 @@ function manualEntry(t,entries) {
     </details>`:''}
     </section>`;
 }
+// Rozstawienie 1–2: osobne grupy. Para 3–4: losowanie po jednej do każdej.
+function randomBelow(n){
+  const limit=2**32-(2**32%n), word=new Uint32Array(1);
+  do { crypto.getRandomValues(word); } while(word[0]>=limit);
+  return word[0]%n;
+}
+function shufflePlayers(ids,randomIndex=randomBelow){
+  const shuffled=ids.slice();
+  for(let i=shuffled.length-1;i>0;i--){
+    const j=randomIndex(i+1);
+    [shuffled[i],shuffled[j]]=[shuffled[j],shuffled[i]];
+  }
+  return shuffled;
+}
+function seededOrder(confirmed,seeds,randomIndex=randomBelow){
+  const all=confirmed.map(e=>e.id);
+  if(all.length!==10||new Set(all).size!==10||seeds.length!==4||
+    new Set(seeds).size!==4||seeds.some(id=>!all.includes(id)))return null;
+  const pair=shufflePlayers(seeds.slice(2),randomIndex);
+  const rest=shufflePlayers(all.filter(id=>!seeds.includes(id)),randomIndex);
+  return [seeds[0],pair[0],...rest.slice(0,3),seeds[1],pair[1],...rest.slice(3)];
+}
+function seededForm(approved){
+  const options=approved.map(e=>`<option value="${escapeHTML(e.id)}">${escapeHTML(e.full_name)}</option>`).join('');
+  return `<div id="tc-seeded-draw" hidden><form id="tc-seeded-form" class="ts-form">
+    <h3>Losowanie z rozstawieniem</h3>
+    <p class="ts-muted">Nr 1 i nr 2 rozdzielamy do różnych grup. Następnie losujemy po jednej z pary nr 3–4 do każdej grupy, a na końcu po trzy z pozostałych sześciu.</p>
+    <div class="tc-groups">
+      <div><h4>Rozstawienie stałe</h4>
+        ${[['seed1','Nr 1 – grupa A'],['seed2','Nr 2 – grupa B']].map(([key,label])=>`<label class="tc-order-label">${label}<select name="${key}" required><option value="">Wybierz zawodniczkę</option>${options}</select></label>`).join('')}
+      </div>
+      <div><h4>Druga para – losowanie grup</h4>
+        ${[['seed3','Nr 3'],['seed4','Nr 4']].map(([key,label])=>`<label class="tc-order-label">${label}<select name="${key}" required><option value="">Wybierz zawodniczkę</option>${options}</select></label>`).join('')}
+      </div>
+    </div>
+    <p id="tc-seed-message" class="ts-form-message" role="status" aria-live="polite"></p>
+    <button class="ts-button" type="submit">Losuj z rozstawieniem i zapisz terminarz</button>
+  </form></div>`;
+}
 function initialPanel(t,entries,loadFailed) {
   const approved=entries.filter(e=>e.status==='confirmed');
   const ready=approved.length===10 && !loadFailed && canDraw(t);
@@ -47,8 +86,10 @@ function initialPanel(t,entries,loadFailed) {
       <div class="tc-title-row"><h3>Losowanie grup</h3><span class="ts-pill">${approved.length} / 10 zatwierdzonych</span></div>
       <p class="ts-muted">${loadFailed?'Nie udało się pobrać zgłoszeń. Odśwież stronę.':!canDraw(t)?'Najpierw zamknij zapisy.':'Losowanie pozostanie prywatne do chwili publikacji rozgrywek.'}</p>
       ${ready?`<div class="tc-actions">
-        <button type="button" class="ts-button" data-competition-action="draw">Losuj automatycznie</button>
+        <button type="button" class="ts-button" data-competition-action="draw">Losuj automatycznie (bez rozstawienia)</button>
+        ${actionButton('seeded_draw','Losuj z rozstawieniem')}
         ${actionButton('manual_draw','Ustaw grupy ręcznie')}</div>
+        ${seededForm(approved)}
         <div id="tc-manual-draw" hidden><form id="tc-draw-form" class="ts-form">
         <p>Wybierz kolejność w grupach; każda zawodniczka musi wystąpić dokładnie raz.</p>
         <div class="tc-groups">${['A','B'].map((g,gi)=>`<div><h3>Grupa ${g}</h3>
@@ -208,6 +249,34 @@ export async function mountCompetition({root,db,t,isAdmin,entries,entriesError})
     if(order.some(v=>!v)||new Set(order).size!==10)return say('Wybierz każdą zawodniczkę dokładnie raz.',true);
     if(confirm('Zapisać te grupy oraz kolejność 20 meczów?'))prepare(order);
   });
+  const seeded=root.querySelector('#tc-seeded-form');
+  if(seeded){
+    const fields=[...seeded.querySelectorAll('select')];
+    const feedback=seeded.querySelector('#tc-seed-message');
+    const sync=()=>{
+      for(const field of fields){
+        const used=fields.filter(other=>other!==field).map(other=>other.value);
+        for(const option of field.options)option.disabled=!!option.value&&option.value!==field.value&&used.includes(option.value);
+      }
+      feedback.textContent='';
+    };
+    fields.forEach(field=>field.addEventListener('change',sync));
+    sync();
+    seeded.addEventListener('submit',e=>{
+      e.preventDefault();
+      if(busy)return;
+      const fd=new FormData(seeded);
+      const seeds=['seed1','seed2','seed3','seed4'].map(k=>fd.get(k));
+      let order;
+      try{order=seededOrder(entries.filter(e=>e.status==='confirmed'),seeds);}
+      catch{feedback.textContent='Nie udało się wykonać losowania. Odśwież stronę i spróbuj ponownie.';feedback.classList.add('ts-message-error');return;}
+      if(!order){
+        feedback.textContent='Wybierz cztery różne zatwierdzone zawodniczki.';
+        feedback.classList.add('ts-message-error');return;
+      }
+      if(confirm('Rozdzielić nr 1 i 2, rozlosować nr 3 i 4 oraz pozostałe sześć zawodniczek i zapisać terminarz?'))prepare(order);
+    });
+  }
   root.querySelector('#tc-qualify-form')?.addEventListener('submit',e=>{
     e.preventDefault();const fd=new FormData(e.currentTarget),payload=Object.fromEntries(['a1','a2','b1','b2'].map(k=>[k,fd.get(k)]));
     if(Object.values(payload).some(v=>!v)||new Set(Object.values(payload)).size!==4)return say('Wybierz cztery różne zawodniczki.',true);
@@ -227,7 +296,13 @@ export async function mountCompetition({root,db,t,isAdmin,entries,entriesError})
   root.querySelectorAll('[data-competition-action]').forEach(b=>b.onclick=()=>{
     switch(b.dataset.competitionAction){
       case 'draw':if(confirm('Wylosować grupy i zapisać 20 meczów?'))prepare(null);break;
-      case 'manual_draw':root.querySelector('#tc-manual-draw').hidden=false;break;
+      case 'seeded_draw':
+        root.querySelector('#tc-manual-draw').hidden=true;
+        root.querySelector('#tc-seeded-draw').hidden=false;
+        root.querySelector('#tc-seeded-form select')?.focus();break;
+      case 'manual_draw':
+        root.querySelector('#tc-seeded-draw').hidden=true;
+        root.querySelector('#tc-manual-draw').hidden=false;break;
       case 'reload':location.reload();break;
       case 'publish':if(confirm('Opublikować imiona i nazwiska zawodniczek, terminarz oraz wyniki dla wszystkich odwiedzających? Turniej przejdzie w status „W trakcie”.'))command('publish');break;
       case 'reset':if(confirm('Usunąć prywatne losowanie i terminarz? Lista zgłoszeń pozostanie bez zmian.'))command('reset');break;
