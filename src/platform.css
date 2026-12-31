@@ -27,18 +27,59 @@ body.ts-portal{margin:0;background:#f5f7f3;color:#19392f;min-height:100vh}
 .ts-hero h1{font-size:clamp(36px,5vw,63px);color:#fff;font-weight:830;letter-spacing:-.055em;line-height:1.03}
 .ts-hero p{margin:17px 0 25px;color:#d4e4d7;font-size:16px;max-width:400px}
 .ts-hero-actions{display:flex;gap:9px;flex-wrap:wrap}
-.ts-court{position:absolute;z-index:0;right:-14%;top:-19%;width:67%;height:145%;background:linear-gradient(130deg,#aebf83,#6c9c75 45%,#4a7b63);transform:rotate(-15deg);border-radius:8px;box-shadow:0 0 0 18px #60886a55;overflow:hidden}
-.ts-court:before{content:"";position:absolute;inset:8%;background:linear-gradient(115deg,#cf865f 0%,#b86c4b 52%,#ce8b64 100%);box-shadow:0 0 18px #352a1e2c}
-.ts-court-lines{position:absolute;inset:16% 13%;border:2px solid #f6f0cef0;box-shadow:inset 0 0 0 16px #b4714d50}
-.ts-court-lines:before,.ts-court-lines:after{content:"";position:absolute;left:15%;right:15%;border-top:2px solid #f6f0cef0}
-.ts-court-lines:before{top:25%}.ts-court-lines:after{bottom:25%}
-.ts-court-lines i,.ts-court-lines b{position:absolute;top:0;bottom:0;border-left:2px solid #f6f0cef0}
-.ts-court-lines i{left:15%}.ts-court-lines b{right:15%}
-.ts-court-lines em{position:absolute;left:50%;top:25%;bottom:25%;border-left:2px solid #f6f0cef0}
-.ts-court-lines em:after{content:"";position:absolute;left:-140px;right:-140px;top:50%;border-top:4px solid #fdfcf3;box-shadow:0 6px 6px #2b1f1b6e}
-.ts-court-ball{width:63px;height:63px;background:radial-gradient(circle at 30% 23%,#ebf3ab,#cadd6b 50%,#91a64a);border-radius:50%;position:absolute;bottom:27%;left:30%;box-shadow:15px 16px 27px #322c235e;transform:rotate(-26deg);overflow:hidden}
-.ts-court-ball:before,.ts-court-ball:after{content:"";position:absolute;border:3px solid #f9f9e9;width:70px;height:50px;border-radius:100%}
-.ts-court-ball:before{top:-29px;left:-4px}.ts-court-ball:after{bottom:-29px;left:-4px}
+/* Kort w rzucie z góry: 23,77 m × 10,97 m (debel).
+   Długie boki są poziome przed obrotem całej grafiki.
+   Singiel: 8,23 m; linie serwisowe: 6,40 m od siatki. */
+.ts-court{
+  position:absolute;z-index:0;right:-1%;top:50%;width:53%;aspect-ratio:1.67;
+  background:linear-gradient(130deg,#aebf83,#6c9c75 45%,#4a7b63);
+  transform:translateY(-50%) rotate(-12deg);border-radius:8px;
+  box-shadow:0 0 0 10px #60886a40;overflow:hidden;pointer-events:none
+}
+.ts-court:before{content:"";position:absolute;inset:7%;background:linear-gradient(115deg,#cf865f 0%,#b86c4b 52%,#ce8b64 100%);box-shadow:0 0 18px #352a1e2c}
+.ts-court-lines{
+  position:absolute;top:50%;left:50%;width:80%;aspect-ratio:23.77/10.97;
+  transform:translate(-50%,-50%);border:0;
+  box-shadow:inset 0 0 0 2px #f6f0cef0;
+  /* Linia środkowa serwisowa oraz krótkie znaczniki środka linii końcowych. */
+  background:
+    linear-gradient(#f6f0cef0,#f6f0cef0) center / 53.84939% 2px no-repeat,
+    linear-gradient(#f6f0cef0,#f6f0cef0) left center / 4px 2px no-repeat,
+    linear-gradient(#f6f0cef0,#f6f0cef0) right center / 4px 2px no-repeat
+}
+/* Linie serwisowe kończą się dokładnie na liniach bocznych singla. */
+.ts-court-lines:before,.ts-court-lines:after{
+  content:"";position:absolute;top:12.4886%;bottom:12.4886%;
+  width:2px;background:#f6f0cef0;transform:translateX(-50%)
+}
+.ts-court-lines:before{left:23.075305%}
+.ts-court-lines:after{left:76.924695%}
+/* Linie boczne singla: oddalone o 1,37 m od bocznych linii debla. */
+.ts-court-lines i,.ts-court-lines b{
+  position:absolute;left:0;right:0;height:2px;background:#f6f0cef0;
+  transform:translateY(-50%)
+}
+.ts-court-lines i{top:12.4886%}
+.ts-court-lines b{top:87.5114%}
+/* Siatka na środku długości, 0,914 m poza liniami debla z każdej strony. */
+.ts-court-lines em{
+  position:absolute;z-index:1;left:50%;top:-8.3318%;bottom:-8.3318%;
+  width:3px;transform:translateX(-50%);background:#fdfcf3;
+  box-shadow:3px 2px 6px #2b1f1b6e
+}
+.ts-court-lines em:before,.ts-court-lines em:after{
+  content:"";position:absolute;left:50%;width:6px;height:6px;
+  border-radius:50%;background:#dfdfcf;transform:translateX(-50%);
+  box-shadow:1px 2px 3px #302b2466
+}
+.ts-court-lines em:before{top:-3px}
+.ts-court-lines em:after{bottom:-3px}
+.ts-court-ball{
+  width:10%;max-width:63px;aspect-ratio:1;background:radial-gradient(circle at 30% 23%,#ebf3ab,#cadd6b 50%,#91a64a);
+  border-radius:50%;position:absolute;top:46%;left:15%;box-shadow:8px 9px 16px #322c235e;transform:rotate(-26deg);overflow:hidden
+}
+.ts-court-ball:before,.ts-court-ball:after{content:"";position:absolute;border:clamp(1.5px,.22vw,3px) solid #f9f9e9;width:110%;height:80%;border-radius:100%}
+.ts-court-ball:before{top:-46%;left:-8%}.ts-court-ball:after{bottom:-46%;left:-8%}
 .ts-button,.ts-outline-button,.ts-small-button{
   display:inline-flex;align-items:center;justify-content:center;gap:7px;border-radius:10px;padding:12px 17px;border:1px solid transparent;
   background:#255d43;color:#fff;font:inherit;font-size:14px;font-weight:720;line-height:1.2;text-decoration:none;cursor:pointer;min-height:45px;text-align:center;transition:background .15s,box-shadow .15s
@@ -144,7 +185,7 @@ body.ts-portal{margin:0;background:#f5f7f3;color:#19392f;min-height:100vh}
   .ts-tournament-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
   .ts-hero{min-height:310px;padding:35px}
   .ts-hero-copy{max-width:62%}
-  .ts-court{right:-27%;width:80%}
+  .ts-court{right:-8%;width:59%;opacity:.72}
 }
 @media(max-width:600px){
   .ts-nav-inner{padding:10px 13px;gap:8px}
@@ -157,7 +198,7 @@ body.ts-portal{margin:0;background:#f5f7f3;color:#19392f;min-height:100vh}
   .ts-hero-copy{max-width:100%}
   .ts-hero h1{font-size:42px}
   .ts-hero p{font-size:14px;margin:13px 0 20px;max-width:88%}
-  .ts-court{top:54%;right:-30%;width:96%;height:85%;opacity:.48}
+  .ts-court{top:auto;bottom:-18px;right:-4%;width:min(92%,350px);transform:rotate(-12deg);opacity:.48}
   .ts-hero-actions{display:grid;grid-template-columns:1fr;max-width:220px;gap:7px}
   .ts-button,.ts-outline-button{min-height:46px}
   .ts-home-modules{grid-template-columns:1fr;gap:10px;margin-top:13px}
